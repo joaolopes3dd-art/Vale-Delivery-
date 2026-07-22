@@ -1991,7 +1991,20 @@
       let lojaLogada = null;
       let intervalPainelLojista = null;
 
-      const usuarioAtual = { nome: "Cliente Visitante", foto: "" };
+      const usuarioAtual = { nome: "Cliente Visitante", foto: "", telefone: "", zap: "" };
+      try {
+        const uLoc = localStorage.getItem("vale_usuario_atual");
+        if (uLoc) {
+          const parsedU = JSON.parse(uLoc);
+          if (parsedU.nome) usuarioAtual.nome = parsedU.nome;
+          if (parsedU.foto) usuarioAtual.foto = parsedU.foto;
+          if (parsedU.telefone || parsedU.zap || parsedU.whatsapp) {
+            usuarioAtual.telefone = parsedU.telefone || parsedU.zap || parsedU.whatsapp;
+            usuarioAtual.zap = usuarioAtual.telefone;
+            usuarioAtual.whatsapp = usuarioAtual.telefone;
+          }
+        }
+      } catch(e) {}
 
       const meusEnderecos = [
         {
@@ -2211,23 +2224,47 @@
             return;
           }
           if (data && data.length > 0) {
-            produtosGlobal = data;
+            const dataValidos = data.filter((item) => !produtosExcluidosLocais.includes(String(item.id)) && !produtosExcluidosLocais.includes(String(item.nome)));
 
-            // Filtra os produtos para a aba do painel do lojista (se estiver logado)
-            if (lojaLogada && lojaLogada.id) {
-              produtosVendedor = data
-                .filter((item) => item.loja_id === lojaLogada.id)
-                .map((item) => ({
-                  id: item.id,
-                  nome: item.nome,
-                  desc: item.desc || item.descricao || "",
-                  preco: String(item.preco),
-                  promo: item.promo ? String(item.promo) : "",
-                  tempo: item.tempo || "",
-                  temFoto: !!item.tem_foto,
-                }));
-              renderizarProdutosVendedor();
-            }
+            dataValidos.forEach((sp) => {
+              const idx = produtosGlobal.findIndex((p) => String(p.id) === String(sp.id));
+              if (idx >= 0) {
+                produtosGlobal[idx] = Object.assign({}, produtosGlobal[idx], sp);
+              } else {
+                produtosGlobal.push(sp);
+              }
+            });
+
+            const currentStoreId = (lojaLogada && lojaLogada.id) ? lojaLogada.id : "loja-vendor";
+            const prodsSupabaseVendedor = dataValidos
+              .filter((item) => String(item.loja_id) === String(currentStoreId))
+              .map((item) => ({
+                id: item.id,
+                nome: item.nome,
+                desc: item.desc || item.descricao || "",
+                descricao: item.desc || item.descricao || "",
+                preco: String(item.preco),
+                promo: item.promo ? String(item.promo) : "",
+                tempo: item.tempo || "",
+                temFoto: !!item.tem_foto,
+                tem_foto: !!item.tem_foto,
+                loja_id: item.loja_id,
+              }));
+
+            prodsSupabaseVendedor.forEach((sp) => {
+              const idx = produtosVendedor.findIndex((p) => String(p.id) === String(sp.id));
+              if (idx >= 0) {
+                produtosVendedor[idx] = Object.assign({}, produtosVendedor[idx], sp);
+              } else {
+                produtosVendedor.push(sp);
+              }
+            });
+
+            produtosVendedor = produtosVendedor.filter(p => !produtosExcluidosLocais.includes(String(p.id)) && !produtosExcluidosLocais.includes(String(p.nome)));
+            produtosGlobal = produtosGlobal.filter(p => !produtosExcluidosLocais.includes(String(p.id)) && !produtosExcluidosLocais.includes(String(p.nome)));
+
+            salvarProdutosLocais();
+            renderizarProdutosVendedor();
           }
         } catch (e) {
           console.warn("Erro ao carregar produtos do Supabase:", e);
@@ -2336,6 +2373,8 @@
         if (nomeAba === "pedidos") renderizarPedidos();
 
         if (nomeAba === "painel-vendedor") {
+          carregarProdutosLocais();
+          renderizarProdutosVendedor();
           renderizarPainelPedidosLojista();
           if (intervalPainelLojista) clearInterval(intervalPainelLojista);
           intervalPainelLojista = setInterval(
@@ -2434,6 +2473,9 @@
                   return;
                 }
                 usuarioAtual.nome = clienteExistente.nome;
+                usuarioAtual.telefone = zapDigitado || clienteExistente.whatsapp || "";
+                usuarioAtual.zap = usuarioAtual.telefone;
+                usuarioAtual.whatsapp = usuarioAtual.telefone;
                 console.log("Cliente logado via Auth.");
               } else {
                 // Cadastro via Auth
@@ -2467,20 +2509,35 @@
                 if (erroInsert && erroInsert.code !== "PGRST116") {
                   console.warn("Erro ao salvar cliente novo:", erroInsert);
                   usuarioAtual.nome = nomeDigitado;
+                  usuarioAtual.telefone = zapDigitado;
+                  usuarioAtual.zap = zapDigitado;
+                  usuarioAtual.whatsapp = zapDigitado;
                 } else {
                   usuarioAtual.nome = nomeDigitado;
+                  usuarioAtual.telefone = zapDigitado;
+                  usuarioAtual.zap = zapDigitado;
+                  usuarioAtual.whatsapp = zapDigitado;
                   console.log("Novo cliente cadastrado via Auth.");
                 }
               }
             } catch (e) {
               console.warn("Erro banco de dados clientes:", e);
               usuarioAtual.nome = nomeDigitado;
+              usuarioAtual.telefone = zapDigitado;
+              usuarioAtual.zap = zapDigitado;
+              usuarioAtual.whatsapp = zapDigitado;
             }
           } else {
             usuarioAtual.nome = nomeDigitado;
+            usuarioAtual.telefone = zapDigitado;
+            usuarioAtual.zap = zapDigitado;
+            usuarioAtual.whatsapp = zapDigitado;
           }
 
           usuarioAtual.foto = `https://ui-avatars.com/api/?name=${encodeURIComponent(usuarioAtual.nome)}&background=25D366&color=fff&size=150`;
+          try {
+            localStorage.setItem("vale_usuario_atual", JSON.stringify(usuarioAtual));
+          } catch(e) {}
         }
 
         document.getElementById("perfil-nome").innerText = usuarioAtual.nome;
@@ -2963,13 +3020,63 @@
           (l) => l.nome.toLowerCase() === storeTitle.toLowerCase(),
         );
 
+        // Obter Texto do Endereço
+        let enderecoTxt = "Endereço Cadastrado";
+        if (tipoEntrega === "retirada") {
+          enderecoTxt = "🏬 Retirada no Balcão da Loja";
+        } else {
+          const endElem = document.getElementById("endereco-selecionado");
+          if (endElem && endElem.selectedIndex >= 0) {
+            const val = endElem.value;
+            const endObj = meusEnderecos.find(e => String(e.id) === String(val));
+            enderecoTxt = endObj ? endObj.texto : endElem.options[endElem.selectedIndex].text;
+          } else if (meusEnderecos.length > 0) {
+            const endObj = meusEnderecos.find(e => e.principal) || meusEnderecos[0];
+            enderecoTxt = endObj.texto;
+          }
+        }
+
+        // Obter Texto do Pagamento
+        let pagamentoTxt = "Na Entrega";
+        const pagElem = document.getElementById("pagamento-selecionado");
+        if (pagElem && pagElem.selectedIndex >= 0) {
+          const val = pagElem.value;
+          const pagObj = meusPagamentos.find(p => String(p.id) === String(val));
+          pagamentoTxt = pagObj ? pagObj.texto : pagElem.options[pagElem.selectedIndex].text;
+        } else if (meusPagamentos.length > 0) {
+          const pagObj = meusPagamentos.find(p => p.principal) || meusPagamentos[0];
+          pagamentoTxt = pagObj.texto;
+        }
+
+        const clienteNome = (usuarioAtual && usuarioAtual.nome && usuarioAtual.nome !== "Cliente Visitante") ? usuarioAtual.nome : (document.getElementById("input-nome-cliente")?.value.trim() || usuarioAtual.nome || "Cliente");
+        let clienteTelefone = (usuarioAtual && (usuarioAtual.telefone || usuarioAtual.zap || usuarioAtual.whatsapp)) ? (usuarioAtual.telefone || usuarioAtual.zap || usuarioAtual.whatsapp) : "";
+        if (!clienteTelefone) {
+          const zIn = document.getElementById("input-zap-cliente")?.value.trim();
+          if (zIn) clienteTelefone = zIn;
+        }
+        if (!clienteTelefone) {
+          try {
+            const locU = localStorage.getItem("vale_usuario_atual");
+            if (locU) {
+              const parsed = JSON.parse(locU);
+              if (parsed.telefone || parsed.zap || parsed.whatsapp) {
+                clienteTelefone = parsed.telefone || parsed.zap || parsed.whatsapp;
+              }
+            }
+          } catch(e) {}
+        }
+        if (!clienteTelefone) clienteTelefone = "Não informado";
+
         const pedidoData = {
           id: idPedido,
-          cliente: usuarioAtual.nome,
+          cliente: clienteNome,
+          telefone: clienteTelefone,
           loja: storeTitle,
           loja_id: lojaObj ? lojaObj.id : null,
           total: total,
           tipo_entrega: tipoEntrega,
+          endereco: enderecoTxt,
+          pagamento: pagamentoTxt,
           status: "recebido",
           itens: JSON.parse(JSON.stringify(meusPedidos)),
           created_at: new Date().toISOString(),
@@ -3545,15 +3652,20 @@
                   pedidosGlobal.push({
                     id: dbPed.id,
                     cliente: dbPed.cliente || "Cliente",
+                    telefone: dbPed.telefone || "Não informado",
                     loja: dbPed.loja || "Minha Loja",
                     total: parseFloat(dbPed.total) || 0,
                     tipo_entrega: dbPed.tipo_entrega || "entrega",
+                    endereco: dbPed.endereco || (dbPed.tipo_entrega === "retirada" ? "🏬 Retirada na Loja" : "🛵 Endereço Cadastrado"),
+                    pagamento: dbPed.pagamento || "Na Entrega",
                     status: dbPed.status || "recebido",
                     itens: dbPed.itens || [],
                     created_at: dbPed.created_at,
                   });
                 } else {
                   pedidosGlobal[idx].status = dbPed.status;
+                  if (dbPed.endereco) pedidosGlobal[idx].endereco = dbPed.endereco;
+                  if (dbPed.pagamento) pedidosGlobal[idx].pagamento = dbPed.pagamento;
                 }
               });
             }
@@ -3587,14 +3699,19 @@
                         .join("") +
                       `</div>`
                     : "";
+                const infoDestino = p.endereco || (p.tipo_entrega === "retirada" ? "🏬 Retirada no Balcão da Loja" : "🛵 Endereço Cadastrado");
+                const infoPag = p.pagamento || "Pagamento na entrega";
                 return `
                         <div style="background: #fffcfc; border: 1px solid var(--primary-color); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
                             <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
                                 <span style="font-weight: bold; color: var(--primary-color);">#${p.id}</span>
                                 <span style="font-size: 0.8rem; background: #ea1d2c; color: white; padding: 2px 8px; border-radius: 12px;">Novo</span>
                             </div>
-                            <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Cliente:</strong> ${p.cliente}</p>
-                            <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Tipo:</strong> ${p.tipo_entrega === "retirada" ? "🏬 Retirada na Loja" : "🛵 Entrega"}</p>
+                            <p style="font-size: 0.9rem; margin-bottom: 4px;"><strong>Cliente:</strong> ${p.cliente} ${p.telefone ? `<span style="font-size:0.8rem; color:#555;">(📞 ${p.telefone})</span>` : ''}</p>
+                            <p style="font-size: 0.85rem; margin-bottom: 4px; color: #333; background: #f8f9fa; padding: 6px 10px; border-radius: 6px; border: 1px solid #eee;">
+                              <strong>📍 Destino / Endereço:</strong> ${infoDestino}
+                            </p>
+                            <p style="font-size: 0.85rem; margin-bottom: 8px; color: #444;"><strong>💳 Pagamento:</strong> ${infoPag}</p>
                             ${itensHtml}
                             <p style="font-size: 0.9rem; margin-bottom: 10px; font-weight:bold; color:#198754;">Total: R$ ${parseFloat(p.total).toFixed(2).replace(".", ",")}</p>
                             <button class="btn-primary" style="padding: 8px; font-size: 0.9rem;" onclick="aceitarPedidoLojista('${p.id}')">Aceitar Pedido</button>
@@ -3634,13 +3751,19 @@
                         .join("") +
                       `</div>`
                     : "";
+                const infoDestino = p.endereco || (p.tipo_entrega === "retirada" ? "🏬 Retirada no Balcão da Loja" : "🛵 Endereço Cadastrado");
+                const infoPag = p.pagamento || "Pagamento na entrega";
                 return `
                         <div style="background: #fffdf5; border: 1px solid #e8a317; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
                             <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
                                 <span style="font-weight: bold; color: #e8a317;">#${p.id}</span>
                                 <span style="font-size: 0.8rem; background: #e8a317; color: white; padding: 2px 8px; border-radius: 12px;">Em Preparo</span>
                             </div>
-                            <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Cliente:</strong> ${p.cliente}</p>
+                            <p style="font-size: 0.9rem; margin-bottom: 4px;"><strong>Cliente:</strong> ${p.cliente} ${p.telefone ? `<span style="font-size:0.8rem; color:#555;">(📞 ${p.telefone})</span>` : ''}</p>
+                            <p style="font-size: 0.85rem; margin-bottom: 4px; color: #333; background: #fff; padding: 6px 10px; border-radius: 6px; border: 1px solid #eee;">
+                              <strong>📍 Destino / Endereço:</strong> ${infoDestino}
+                            </p>
+                            <p style="font-size: 0.85rem; margin-bottom: 8px; color: #444;"><strong>💳 Pagamento:</strong> ${infoPag}</p>
                             ${itensHtml}
                             <p style="font-size: 0.9rem; margin-bottom: 10px; font-weight:bold; color:#198754;">Total: R$ ${parseFloat(p.total).toFixed(2).replace(".", ",")}</p>
                             <button class="btn-primary" style="padding: 8px; font-size: 0.9rem; background: #333;" onclick="despacharPedidoLojista('${p.id}')">
@@ -3682,13 +3805,19 @@
                         .join("") +
                       `</div>`
                     : "";
+                const infoDestino = p.endereco || (p.tipo_entrega === "retirada" ? "🏬 Retirada no Balcão da Loja" : "🛵 Endereço Cadastrado");
+                const infoPag = p.pagamento || "Pagamento na entrega";
                 return `
                         <div style="background: #f4fff8; border: 1px solid #25D366; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
                             <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
                                 <span style="font-weight: bold; color: #25D366;">#${p.id}</span>
                                 <span style="font-size: 0.8rem; background: #25D366; color: white; padding: 2px 8px; border-radius: 12px;">${p.tipo_entrega === "retirada" ? "Pronto" : "A Caminho"}</span>
                             </div>
-                            <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Cliente:</strong> ${p.cliente}</p>
+                            <p style="font-size: 0.9rem; margin-bottom: 4px;"><strong>Cliente:</strong> ${p.cliente} ${p.telefone ? `<span style="font-size:0.8rem; color:#555;">(📞 ${p.telefone})</span>` : ''}</p>
+                            <p style="font-size: 0.85rem; margin-bottom: 4px; color: #333; background: #fff; padding: 6px 10px; border-radius: 6px; border: 1px solid #eee;">
+                              <strong>📍 Destino / Endereço:</strong> ${infoDestino}
+                            </p>
+                            <p style="font-size: 0.85rem; margin-bottom: 8px; color: #444;"><strong>💳 Pagamento:</strong> ${infoPag}</p>
                             ${itensHtml}
                             <p style="font-size: 0.9rem; margin-bottom: 10px; font-weight:bold; color:#198754;">Total: R$ ${parseFloat(p.total).toFixed(2).replace(".", ",")}</p>
                             <button class="btn-primary" style="padding: 8px; font-size: 0.9rem; background: #198754;" onclick="concluirVendaLojista('${p.id}')">
@@ -3760,24 +3889,30 @@
       }
 
       let produtosVendedor = [];
+      let produtosExcluidosLocais = [];
       let produtoSendoEditadoId = null;
 
       function salvarProdutosLocais() {
         try {
           localStorage.setItem("vale_produtos_vendedor", JSON.stringify(produtosVendedor));
           localStorage.setItem("vale_produtos_global", JSON.stringify(produtosGlobal));
+          localStorage.setItem("vale_produtos_excluidos", JSON.stringify(produtosExcluidosLocais));
         } catch(e) {}
       }
 
       function carregarProdutosLocais() {
         try {
+          const exc = localStorage.getItem("vale_produtos_excluidos");
+          if (exc) {
+            produtosExcluidosLocais = JSON.parse(exc);
+          }
           const locVendedor = localStorage.getItem("vale_produtos_vendedor");
           if (locVendedor) {
-            produtosVendedor = JSON.parse(locVendedor);
+            produtosVendedor = JSON.parse(locVendedor).filter(p => !produtosExcluidosLocais.includes(String(p.id)));
           }
           const locGlobal = localStorage.getItem("vale_produtos_global");
           if (locGlobal) {
-            produtosGlobal = JSON.parse(locGlobal);
+            produtosGlobal = JSON.parse(locGlobal).filter(p => !produtosExcluidosLocais.includes(String(p.id)));
           } else if (produtosVendedor.length > 0) {
             produtosVendedor.forEach(p => {
               if (!produtosGlobal.some(g => String(g.id) === String(p.id))) {
@@ -3974,27 +4109,79 @@
         if (btnCancel) btnCancel.style.display = "none";
       }
 
-      function deletarProdutoVendedor(id) {
+      function deletarProdutoBtn(btn) {
+        const id = btn.getAttribute("data-id");
+        const nome = btn.getAttribute("data-nome");
+        deletarProdutoVendedor(id, nome);
+      }
+
+      function editarProdutoBtn(btn) {
+        const id = btn.getAttribute("data-id");
+        editarProdutoVendedor(id);
+      }
+
+      async function deletarProdutoVendedor(id, nome) {
         if (!confirm("Tem certeza que deseja excluir este produto do seu cardápio?")) return;
 
-        produtosVendedor = produtosVendedor.filter(p => String(p.id) !== String(id));
-        produtosGlobal = produtosGlobal.filter(p => String(p.id) !== String(id));
+        const idStr = id != null ? String(id) : "";
+        const nomeStr = nome != null ? String(nome) : "";
+
+        if (idStr && !produtosExcluidosLocais.includes(idStr)) {
+          produtosExcluidosLocais.push(idStr);
+        }
+        if (nomeStr && !produtosExcluidosLocais.includes(nomeStr)) {
+          produtosExcluidosLocais.push(nomeStr);
+        }
+
+        produtosVendedor = produtosVendedor.filter(p => {
+          const pid = String(p.id || "");
+          const pnm = String(p.nome || "");
+          if (idStr && pid === idStr) return false;
+          if (nomeStr && pnm === nomeStr) return false;
+          return true;
+        });
+
+        produtosGlobal = produtosGlobal.filter(p => {
+          const pid = String(p.id || "");
+          const pnm = String(p.nome || "");
+          if (idStr && pid === idStr) return false;
+          if (nomeStr && pnm === nomeStr) return false;
+          return true;
+        });
 
         salvarProdutosLocais();
 
         if (supabaseClient) {
           try {
-            supabaseClient.from("produtos").delete().eq("id", id);
-          } catch(e) {}
+            if (idStr) {
+              await supabaseClient.from("produtos").delete().eq("id", idStr);
+              if (!isNaN(Number(idStr))) {
+                await supabaseClient.from("produtos").delete().eq("id", Number(idStr));
+              }
+            }
+            if (nomeStr) {
+              await supabaseClient.from("produtos").delete().eq("nome", nomeStr);
+            }
+          } catch(e) {
+            console.warn("Erro ao deletar no Supabase:", e);
+          }
         }
 
-        if (produtoSendoEditadoId === id) {
+        if (String(produtoSendoEditadoId) === idStr) {
           cancelarEdicaoProduto();
         }
 
         renderizarProdutosVendedor();
+        if (typeof renderizarItensCardapio === "function") {
+          renderizarItensCardapio();
+        }
         alert("Produto excluído com sucesso!");
       }
+
+      window.deletarProdutoVendedor = deletarProdutoVendedor;
+      window.editarProdutoVendedor = editarProdutoVendedor;
+      window.deletarProdutoBtn = deletarProdutoBtn;
+      window.editarProdutoBtn = editarProdutoBtn;
 
       function renderizarProdutosVendedor() {
         const container = document.getElementById("lista-produtos-vendedor");
@@ -4008,6 +4195,11 @@
         }
 
         produtosVendedor.forEach((prod) => {
+          const pId = String(prod.id || "");
+          const pNome = String(prod.nome || "");
+          const attrId = pId.replace(/"/g, '&quot;');
+          const attrNome = pNome.replace(/"/g, '&quot;');
+
           const precoFormatado = parseFloat(prod.preco || 0)
             .toFixed(2)
             .replace(".", ",");
@@ -4024,12 +4216,12 @@
                     <div class="menu-item" style="align-items: flex-start; gap: 12px; position: relative;">
                         <div style="width: 60px; height: 60px; background: #eee; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;"><span style="font-size: 1.5rem;">${prod.temFoto || prod.tem_foto ? "📸" : "🍔"}</span></div>
                         <div style="flex-grow: 1;">
-                            <div style="display: flex; justify-content: space-between; width: 100%;"><h4 style="margin:0; font-size: 1.05rem; color: #222;">${prod.nome}</h4><span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${prod.tempo || "N/I"}</span></div>
+                            <div style="display: flex; justify-content: space-between; width: 100%;"><h4 style="margin:0; font-size: 1.05rem; color: #222;">${pNome}</h4><span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${prod.tempo || "N/I"}</span></div>
                             <p style="margin: 2px 0 5px 0; font-size: 0.85rem; color: #777;">${prod.desc || prod.descricao || "Sem descrição"}</p>
                             <div style="font-size: 1rem; margin-bottom: 8px;">${precoExibicao}</div>
                             <div style="display: flex; gap: 8px;">
-                                <button onclick="editarProdutoVendedor('${prod.id}')" style="background: #f5f5f5; border: 1px solid #ccc; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold; color: #333;">✏️ Editar</button>
-                                <button onclick="deletarProdutoVendedor('${prod.id}')" style="background: #ffebee; color: #ea1d2c; border: 1px solid #ffcdd2; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">🗑️ Excluir</button>
+                                <button data-id="${attrId}" onclick="editarProdutoBtn(this)" style="background: #f5f5f5; border: 1px solid #ccc; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold; color: #333;">✏️ Editar</button>
+                                <button data-id="${attrId}" data-nome="${attrNome}" onclick="deletarProdutoBtn(this)" style="background: #ffebee; color: #ea1d2c; border: 1px solid #ffcdd2; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">🗑️ Excluir</button>
                             </div>
                         </div>
                     </div>`;
