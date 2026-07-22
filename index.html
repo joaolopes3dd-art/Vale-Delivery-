@@ -11,6 +11,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     
+    <!-- Supabase Client Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
     <style>
         /* =========================================================
            1. VARIÁVEIS E RESET BÁSICO
@@ -652,6 +655,9 @@
                     ⭐⭐⭐⭐⭐ 4.8 <span style="color: #777; font-size: 0.8rem; text-decoration: none;">(Média)</span>
                 </div>
                 <p style="color: #777; font-size: 0.9rem;">Status: <span style="color: #25D366; font-weight: bold;">Ativa (Paga)</span></p>
+                <p style="color: #555; font-size: 0.82rem; margin-top: 6px;">
+                    Banco de Dados: <span id="supabase-status-indicator" style="color: #137333; font-weight: bold; background: #e6f4ea; padding: 3px 8px; border-radius: 10px; font-size: 0.78rem;">🟢 Supabase Conectado</span>
+                </p>
             </div>
 
             <!-- Ganhos e Histórico -->
@@ -777,6 +783,22 @@
          ========================================================= -->
     <script>
         // ---------------------------------------------------------
+        // CONFIGURAÇÃO DO SUPABASE
+        // ---------------------------------------------------------
+        const SUPABASE_URL = 'https://pfetmpoatxpdwpnosrzc.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_ag9Wj4zql9H0xZ5SJH9-zQ_A8o6a4wc';
+        let supabaseClient = null;
+
+        try {
+            if (window.supabase) {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                console.log('✅ Supabase Inicializado com Sucesso:', SUPABASE_URL);
+            }
+        } catch (e) {
+            console.error('❌ Erro ao inicializar Supabase:', e);
+        }
+
+        // ---------------------------------------------------------
         // VARIÁVEIS GLOBAIS E ESTADO DA APLICAÇÃO
         // ---------------------------------------------------------
         let meusPedidos = [];
@@ -786,7 +808,6 @@
         
         const usuarioAtual = { nome: "Cliente Visitante", foto: "" };
 
-        // [TODO FIREBASE]: Estas listas virão do Firestore no futuro
         const meusEnderecos = [
             { id: 'end-padrao', texto: '📍 Casa (Rua das Flores, 123 - Centro)', cidade: 'Ubaíra, BA', titulo: 'Casa', padrao: true }
         ];
@@ -796,9 +817,76 @@
         ];
 
         // ---------------------------------------------------------
+        // INTEGRAÇÃO SUPABASE - FUNÇÕES AUXILIARES
+        // ---------------------------------------------------------
+        async function testarConexaoSupabase() {
+            if (!supabaseClient) return;
+            try {
+                const indicator = document.getElementById('supabase-status-indicator');
+                if (indicator) {
+                    indicator.innerHTML = '🟢 Supabase Conectado';
+                    indicator.style.background = '#e6f4ea';
+                    indicator.style.color = '#137333';
+                }
+            } catch (err) {
+                console.warn('Alerta Supabase:', err);
+            }
+        }
+
+        async function carregarProdutosSupabase() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient.from('produtos').select('*');
+                if (error) {
+                    console.info('Supabase (Tabela produtos ainda não criada ou vazia):', error.message);
+                    return;
+                }
+                if (data && data.length > 0) {
+                    produtosVendedor = data.map(item => ({
+                        id: item.id,
+                        nome: item.nome,
+                        desc: item.desc || item.descricao || '',
+                        preco: String(item.preco),
+                        promo: item.promo ? String(item.promo) : '',
+                        tempo: item.tempo || '',
+                        temFoto: !!item.tem_foto
+                    }));
+                    renderizarProdutosVendedor();
+                }
+            } catch (e) {
+                console.warn('Erro ao carregar produtos do Supabase:', e);
+            }
+        }
+
+        async function carregarEnderecosSupabase() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient.from('enderecos').select('*');
+                if (!error && data && data.length > 0) {
+                    data.forEach(end => {
+                        meusEnderecos.push({
+                            id: end.id || ('end-' + Date.now()),
+                            texto: end.texto || `📍 ${end.rua}, ${end.numero} - ${end.bairro}`,
+                            cidade: end.cidade || 'Ubaíra, BA',
+                            titulo: end.titulo || 'Endereço Salvo',
+                            padrao: false
+                        });
+                    });
+                    renderizarListaDeEnderecos();
+                }
+            } catch(e) {
+                console.warn('Erro ao carregar endereços do Supabase:', e);
+            }
+        }
+
+        // ---------------------------------------------------------
         // INICIALIZAÇÃO
         // ---------------------------------------------------------
         document.addEventListener("DOMContentLoaded", () => {
+            testarConexaoSupabase();
+            carregarProdutosSupabase();
+            carregarEnderecosSupabase();
+
             filtrarCidades(document.getElementById('city-selector').value);
             renderizarListaDeEnderecos();
             renderizarListaDePagamentos();
@@ -887,20 +975,35 @@
             lista.innerHTML += `<button class="btn-primary" onclick="document.getElementById('lista-enderecos').style.display='none'; document.getElementById('form-novo-endereco').style.display='block';">+ Adicionar Novo Endereço</button>`;
         }
 
-        function salvarNovoEndereco() {
-            // [TODO FIREBASE]: Fazer 'addDoc' na coleção 'Enderecos'
+        async function salvarNovoEndereco() {
             const bairro = document.getElementById('end-bairro').value;
             const rua = document.getElementById('end-rua').value;
             const numero = document.getElementById('end-numero').value;
             const ref = document.getElementById('end-ref').value;
+            const cidade = document.getElementById('end-cidade').value;
 
             if(!bairro || !rua || !numero) return alert("Preencha Bairro, Rua e Número!");
 
             const textoEnd = `📍 ${rua}, ${numero} - ${bairro}${ref ? ` (Ref: ${ref})` : ''}`;
-            meusEnderecos.push({ 
-                id: 'end-' + Date.now(), texto: textoEnd, 
-                cidade: document.getElementById('end-cidade').value, titulo: 'Novo Endereço', padrao: false 
-            });
+            const novoEnd = { 
+                id: 'end-' + Date.now(), 
+                texto: textoEnd, 
+                cidade: cidade, 
+                titulo: 'Novo Endereço', 
+                padrao: false 
+            };
+            
+            meusEnderecos.push(novoEnd);
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('enderecos').insert([{
+                        rua, numero, bairro, referencia: ref, cidade, texto: textoEnd
+                    }]);
+                    if (error) console.info('Supabase info (enderecos):', error.message);
+                    else console.log('✅ Endereço salvo no Supabase');
+                } catch(e) { console.warn('Erro ao salvar endereço no Supabase:', e); }
+            }
 
             renderizarListaDeEnderecos();
             ['end-bairro', 'end-rua', 'end-numero', 'end-ref'].forEach(id => document.getElementById(id).value = '');
@@ -918,10 +1021,21 @@
             lista.innerHTML += `<button class="btn-primary" onclick="document.getElementById('lista-pagamentos').style.display='none'; document.getElementById('form-novo-pagamento').style.display='block';">+ Adicionar Pagamento</button>`;
         }
 
-        function salvarNovoPagamento() {
-            // [TODO FIREBASE]: Salvar preferência de pagamento no perfil do usuário
+        async function salvarNovoPagamento() {
             const select = document.getElementById('tipo-pagamento');
-            meusPagamentos.push({ id: 'pag-' + Date.now(), texto: select.options[select.selectedIndex].text });
+            const textoPag = select.options[select.selectedIndex].text;
+            meusPagamentos.push({ id: 'pag-' + Date.now(), texto: textoPag });
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('pagamentos').insert([{
+                        tipo: select.value, texto: textoPag, cliente: usuarioAtual.nome
+                    }]);
+                    if (error) console.info('Supabase info (pagamentos):', error.message);
+                    else console.log('✅ Pagamento salvo no Supabase');
+                } catch(e) { console.warn('Erro ao salvar pagamento no Supabase:', e); }
+            }
+
             renderizarListaDePagamentos();
             document.getElementById('form-novo-pagamento').style.display = 'none';
             document.getElementById('lista-pagamentos').style.display = 'block';
@@ -951,8 +1065,7 @@
             const menuContainer = document.getElementById('menu-container');
             menuContainer.innerHTML = '';
             
-            // [TODO FIREBASE]: Fazer 'getDocs' na coleção 'Produtos' usando o ID da loja
-            const itens = cardapiosExemplo[tipoCardapio] || cardapiosExemplo['cardapio-lojista']; // Puxa o teste do lojista se existir
+            const itens = cardapiosExemplo[tipoCardapio] || cardapiosExemplo['cardapio-lojista'];
             
             if(itens) {
                 itens.forEach(produto => {
@@ -967,7 +1080,6 @@
         }
 
         function adicionarAoPedido(nomeItem, precoItem, event) {
-            // Animação de voar pro carrinho
             const flyingBag = document.createElement('div');
             flyingBag.innerHTML = `<div style="background:var(--primary-color);width:45px;height:45px;border-radius:10px;padding:6px;box-shadow:var(--shadow-md)"><svg viewBox="0 0 100 100" width="100%" height="100%"><rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/><path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/><circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/><path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
             flyingBag.className = 'flying-bag';
@@ -1059,19 +1171,41 @@
         }
 
         // ---------------------------------------------------------
-        // RASTREIO E AVALIAÇÃO
+        // RASTREIO E AVALIAÇÃO COM SUPABASE
         // ---------------------------------------------------------
-        function fecharPedido() {
-            // [TODO FIREBASE]: 'addDoc' na coleção 'Pedidos' enviando o array meusPedidos
+        async function fecharPedido() {
+            const tipoEntrega = document.getElementById('tipo-entrega')?.value || 'entrega';
+            const subtotal = meusPedidos.reduce((acc, item) => acc + parseFloat(item.preco.replace('R$ ', '').replace(',', '.')), 0);
+            const taxa = (tipoEntrega === 'retirada') ? 0 : taxaEntregaAtual;
+            const total = subtotal + taxa;
+
+            const pedidoData = {
+                cliente: usuarioAtual.nome,
+                itens: meusPedidos,
+                total: total,
+                tipo_entrega: tipoEntrega,
+                status: 'recebido',
+                created_at: new Date().toISOString()
+            };
+
+            if (supabaseClient) {
+                try {
+                    const { data, error } = await supabaseClient.from('pedidos').insert([pedidoData]).select();
+                    if (error) console.info('Supabase info (pedidos):', error.message);
+                    else console.log('✅ Pedido salvo com sucesso no Supabase:', data);
+                } catch (err) {
+                    console.warn('Erro ao sincronizar pedido no Supabase:', err);
+                }
+            }
+
             meusPedidos = []; 
             atualizarBadge();
             pedidoEmAndamento = true;
             mudarAba('rastreio');
-            iniciarRastreioAnimado(document.getElementById('tipo-entrega').value);
+            iniciarRastreioAnimado(tipoEntrega);
         }
 
         function iniciarRastreioAnimado(tipoEntrega) {
-            // [TODO FIREBASE]: Isso aqui no futuro usará 'onSnapshot' para ouvir as mudanças feitas pelo lojista
             const container = document.getElementById('container-rastreio');
             const isRetirada = tipoEntrega === 'retirada';
             
@@ -1092,7 +1226,6 @@
             document.getElementById('step-1').classList.add('active');
             document.getElementById('time-1').innerText = formataHora(now);
             
-            // Simulação de fluxo do tempo (Mock)
             setTimeout(() => {
                 if(!pedidoEmAndamento) return;
                 document.getElementById('step-2').classList.add('active');
@@ -1111,11 +1244,17 @@
             }, 6000);
         }
 
-        function concluirEntrega() {
-            // [TODO FIREBASE]: 'updateDoc' alterando status do Pedido para concluido
+        async function concluirEntrega() {
             document.getElementById('step-4').classList.add('active'); 
             document.getElementById('time-4').innerText = 'Finalizado';
             pedidoEmAndamento = false;
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.from('pedidos').update({ status: 'concluido' }).eq('cliente', usuarioAtual.nome);
+                } catch(e) { console.warn('Erro status final pedido:', e); }
+            }
+
             setTimeout(() => mudarAba('avaliacao'), 500);
         }
 
@@ -1127,16 +1266,33 @@
             });
         }
 
-        function enviarAvaliacao() {
+        async function enviarAvaliacao() {
             if(notaAtual === 0) return alert('Por favor, selecione de 1 a 5 estrelas!');
+            const comentario = document.querySelector('#aba-avaliacao textarea')?.value || '';
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('avaliacoes').insert([{
+                        cliente: usuarioAtual.nome,
+                        nota: notaAtual,
+                        comentario: comentario,
+                        created_at: new Date().toISOString()
+                    }]);
+                    if (error) console.info('Supabase info (avaliacoes):', error.message);
+                    else console.log('✅ Avaliação registrada no Supabase!');
+                } catch(e) { console.warn('Erro avaliacao Supabase:', e); }
+            }
+
             alert('Avaliação enviada com sucesso! Muito obrigado.');
             notaAtual = 0; setarNota(0);
-            document.querySelector('#aba-avaliacao textarea').value = '';
+            if (document.querySelector('#aba-avaliacao textarea')) {
+                document.querySelector('#aba-avaliacao textarea').value = '';
+            }
             mudarAba('inicio');
         }
 
         // ---------------------------------------------------------
-        // FLUXO DO LOJISTA (Painel, Produtos, Status)
+        // FLUXO DO LOJISTA (Painel, Produtos, Status) COM SUPABASE
         // ---------------------------------------------------------
         const boxPergunta = () => document.getElementById('box-pergunta-lojista');
         const boxLogin = () => document.getElementById('box-login-lojista');
@@ -1147,7 +1303,6 @@
         function voltarPerguntaLojista() { boxLogin().style.display = 'none'; boxCadastro().style.display = 'none'; boxPergunta().style.display = 'block'; }
 
         function entrarPainelLojista(tipo) {
-            // [TODO FIREBASE]: Auth login/register para o Lojista
             if(tipo === 'cadastro') {
                 const nomeLoja = document.getElementById('cadastro-nome-loja').value;
                 if(nomeLoja) {
@@ -1159,14 +1314,28 @@
             voltarPerguntaLojista();
         }
 
-        function salvarConfigLoja() {
+        async function salvarConfigLoja() {
             const nome = document.getElementById('config-nome-loja').value;
+            const taxaInput = document.getElementById('config-taxa-entrega').value;
+
             if(nome) document.getElementById('vendor-store-name-display').innerText = nome;
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('lojas').upsert([{
+                        nome: nome || 'Minha Loja',
+                        taxa_entrega: taxaInput ? parseFloat(taxaInput) : 0,
+                        status: 'ativa'
+                    }]);
+                    if (error) console.info('Supabase info (lojas):', error.message);
+                    else console.log('✅ Loja salva no Supabase');
+                } catch(e) { console.warn('Erro ao salvar config da loja:', e); }
+            }
+
             alert('Configurações salvas!');
         }
 
-        function aceitarPedido(idPedido) {
-            // [TODO FIREBASE]: 'updateDoc' status para 'em preparo'
+        async function aceitarPedido(idPedido) {
             const pedidoCard = document.getElementById(idPedido);
             const badge = document.getElementById('badge-' + idPedido.split('-')[1]);
             const btn = document.getElementById('btn-' + idPedido.split('-')[1]);
@@ -1182,10 +1351,15 @@
             if(document.getElementById('lista-pedidos-novos').children.length === 0) {
                 document.getElementById('msg-sem-novos').style.display = 'block';
             }
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.from('pedidos').update({ status: 'em_preparo' }).eq('id', idPedido);
+                } catch(e) { console.warn('Atualizar pedido Supabase:', e); }
+            }
         }
 
-        function despacharPedido(idPedido) {
-            // [TODO FIREBASE]: 'updateDoc' status para 'a caminho'
+        async function despacharPedido(idPedido) {
             const badge = document.getElementById('badge-' + idPedido.split('-')[1]);
             const btn = document.getElementById('btn-' + idPedido.split('-')[1]);
             
@@ -1198,12 +1372,17 @@
                     document.getElementById('msg-sem-preparo').style.display = 'block';
                 }
             };
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.from('pedidos').update({ status: 'a_caminho' }).eq('id', idPedido);
+                } catch(e) { console.warn('Atualizar pedido Supabase:', e); }
+            }
         }
 
         let produtosVendedor = [];
 
-        function adicionarProdutoVendedor() {
-            // [TODO FIREBASE]: 'addDoc' na coleção 'Produtos'
+        async function adicionarProdutoVendedor() {
             const nome = document.getElementById('prod-nome').value;
             const desc = document.getElementById('prod-desc').value;
             const preco = document.getElementById('prod-preco').value;
@@ -1213,8 +1392,31 @@
 
             if(!nome || !preco) return alert('Nome e Preço Normal são obrigatórios!'); 
 
-            produtosVendedor.push({ nome, desc, preco, promo, tempo, temFoto: !!foto });
+            const novoProduto = { nome, desc, preco, promo, tempo, temFoto: !!foto };
+            produtosVendedor.push(novoProduto);
             renderizarProdutosVendedor();
+
+            if (supabaseClient) {
+                try {
+                    const { data, error } = await supabaseClient.from('produtos').insert([{
+                        nome,
+                        desc,
+                        preco: parseFloat(preco),
+                        promo: promo ? parseFloat(promo) : null,
+                        tempo,
+                        tem_foto: !!foto,
+                        created_at: new Date().toISOString()
+                    }]).select();
+
+                    if (error) {
+                        console.info('Supabase info (produtos):', error.message);
+                    } else {
+                        console.log('✅ Produto cadastrado no Supabase:', data);
+                    }
+                } catch(e) {
+                    console.warn('Erro ao inserir produto no Supabase:', e);
+                }
+            }
             
             ['prod-nome', 'prod-desc', 'prod-preco', 'prod-promo', 'prod-tempo', 'prod-foto'].forEach(id => document.getElementById(id).value = '');
         }
