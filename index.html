@@ -978,6 +978,15 @@
               placeholder="(00) 00000-0000"
             />
           </div>
+          <div class="form-group">
+            <label>Senha</label
+            ><input
+              type="password"
+              id="input-senha-cliente"
+              class="form-control"
+              placeholder="Sua senha (mínimo 6 caracteres)"
+            />
+          </div>
 
           <button
             class="btn-primary"
@@ -1965,6 +1974,7 @@
       let historicoVendasLojista = [];
       let pedidosGlobal = [];
       let intervalRastreioAoVivo = null;
+      let lojaLogada = null;
       let intervalPainelLojista = null;
 
       const usuarioAtual = { nome: "Cliente Visitante", foto: "" };
@@ -2101,10 +2111,15 @@
             .select("*");
           if (!error && data && data.length > 0) {
             data.forEach((loja) => {
-              const existe = lojasDinamicas.find(
-                (l) => l.nome.toLowerCase() === (loja.nome || "").toLowerCase(),
+              const idx = lojasDinamicas.findIndex(
+                (l) => l.nome.toLowerCase() === (loja.nome || "").toLowerCase()
               );
-              if (!existe) {
+              if (idx >= 0) {
+                lojasDinamicas[idx].id = loja.id;
+                lojasDinamicas[idx].tipoCardapio = "lojista";
+                if (loja.cidade) lojasDinamicas[idx].cidade = loja.cidade;
+                if (loja.whatsapp) lojasDinamicas[idx].whatsapp = loja.whatsapp;
+              } else {
                 lojasDinamicas.push({
                   id: loja.id || "loja-" + Date.now(),
                   nome: loja.nome || "Minha Loja",
@@ -2153,7 +2168,7 @@
         container.innerHTML = lojasFiltradas
           .map(
             (loja) => `
-                <div class="store-card" onclick="abrirLoja('${loja.tipoCardapio || "lojista"}', '${loja.nome.replace(/'/g, "\\'")}', '${loja.avaliacao}', '${loja.tempo}', '${loja.taxa}')">
+                <div class="store-card" onclick="abrirLoja('${loja.id}', '${loja.tipoCardapio || "lojista"}', '${loja.nome.replace(/'/g, "\\'")}', '${loja.avaliacao}', '${loja.tempo}', '${loja.taxa}')">
                     <img src="${loja.foto}" alt="${loja.nome}" class="store-logo">
                     <div class="store-info">
                         <h3>${loja.nome}</h3>
@@ -2165,6 +2180,8 @@
           )
           .join("");
       }
+
+      let produtosGlobal = [];
 
       async function carregarProdutosSupabase() {
         if (!supabaseClient) return;
@@ -2180,16 +2197,23 @@
             return;
           }
           if (data && data.length > 0) {
-            produtosVendedor = data.map((item) => ({
-              id: item.id,
-              nome: item.nome,
-              desc: item.desc || item.descricao || "",
-              preco: String(item.preco),
-              promo: item.promo ? String(item.promo) : "",
-              tempo: item.tempo || "",
-              temFoto: !!item.tem_foto,
-            }));
-            renderizarProdutosVendedor();
+            produtosGlobal = data;
+
+            // Filtra os produtos para a aba do painel do lojista (se estiver logado)
+            if (lojaLogada && lojaLogada.id) {
+              produtosVendedor = data
+                .filter((item) => item.loja_id === lojaLogada.id)
+                .map((item) => ({
+                  id: item.id,
+                  nome: item.nome,
+                  desc: item.desc || item.descricao || "",
+                  preco: String(item.preco),
+                  promo: item.promo ? String(item.promo) : "",
+                  tempo: item.tempo || "",
+                  temFoto: !!item.tem_foto,
+                }));
+              renderizarProdutosVendedor();
+            }
           }
         } catch (e) {
           console.warn("Erro ao carregar produtos do Supabase:", e);
@@ -2349,6 +2373,17 @@
 
           if (supabaseClient) {
             try {
+              const cleanZap = zapDigitado.replace(/\D/g, "");
+              const pseudoEmail = `${cleanZap}@cliente.valedelivery.com`;
+              const senhaDigitada = document
+                .getElementById("input-senha-cliente")
+                ?.value.trim();
+
+              if (!senhaDigitada || senhaDigitada.length < 6) {
+                alert("A senha deve ter no mínimo 6 caracteres.");
+                return;
+              }
+
               // Verifica se o cliente já existe pelo whatsapp
               const { data: clienteExistente, error: erroBusca } =
                 await supabaseClient
@@ -2358,14 +2393,57 @@
                   .single();
 
               if (clienteExistente) {
+                // Login via Auth
+                let { error: authError } =
+                  await supabaseClient.auth.signInWithPassword({
+                    email: pseudoEmail,
+                    password: senhaDigitada,
+                  });
+                
+                if (authError && authError.message.includes("Invalid login credentials")) {
+                    alert("Senha incorreta!");
+                    return;
+                } else if (authError) {
+                   // Fallback para signUp caso não exista no Auth (só no DB)
+                   const res = await supabaseClient.auth.signUp({
+                      email: pseudoEmail,
+                      password: senhaDigitada,
+                   });
+                   authError = res.error;
+                }
+                
+                if (authError) {
+                  alert("Erro no login: " + authError.message);
+                  return;
+                }
                 usuarioAtual.nome = clienteExistente.nome;
-                console.log("Cliente encontrado no banco.");
+                console.log("Cliente logado via Auth.");
               } else {
+                // Cadastro via Auth
+                let { data: authData, error: authError } = await supabaseClient.auth.signUp({
+                  email: pseudoEmail,
+                  password: senhaDigitada,
+                });
+                
+                if (authError && authError.message.includes("User already registered")) {
+                   const res = await supabaseClient.auth.signInWithPassword({
+                     email: pseudoEmail,
+                     password: senhaDigitada,
+                   });
+                   authData = res.data;
+                   authError = res.error;
+                }
+                
+                if (authError) {
+                  alert("Erro ao criar conta: " + authError.message);
+                  return;
+                }
+
                 // Cadastra novo cliente
                 const { data: novoCliente, error: erroInsert } =
                   await supabaseClient
                     .from("clientes")
-                    .insert([{ nome: nomeDigitado, whatsapp: zapDigitado }])
+                    .insert([{ nome: nomeDigitado, whatsapp: zapDigitado, auth_id: authData?.user?.id }])
                     .select()
                     .single();
 
@@ -2374,7 +2452,7 @@
                   usuarioAtual.nome = nomeDigitado;
                 } else {
                   usuarioAtual.nome = nomeDigitado;
-                  console.log("Novo cliente cadastrado.");
+                  console.log("Novo cliente cadastrado via Auth.");
                 }
               }
             } catch (e) {
@@ -2513,31 +2591,7 @@
       // ---------------------------------------------------------
       // CARRINHO E FUNCIONALIDADE DA LOJA
       // ---------------------------------------------------------
-      const cardapiosExemplo = {
-        hamburgueria: [
-          {
-            nome: "Smash Duplo Bacon",
-            desc: "Pão brioche, 2x carnes 90g, queijo.",
-            preco: "R$ 28,90",
-          },
-        ],
-        pizzaria: [
-          {
-            nome: "Pizza Calabresa",
-            desc: "Massa fina, molho, mussarela.",
-            preco: "R$ 45,00",
-          },
-        ],
-        sorveteria: [
-          {
-            nome: "Açaí 500ml",
-            desc: "Leite em pó, granola.",
-            preco: "R$ 18,00",
-          },
-        ],
-      };
-
-      function abrirLoja(tipoCardapio, nomeLoja, avaliacao, tempo, taxa) {
+      function abrirLoja(id, tipoCardapio, nomeLoja, avaliacao, tempo, taxa) {
         taxaEntregaAtual =
           typeof taxa === "string" && taxa.toLowerCase().includes("grátis")
             ? 0
@@ -2554,7 +2608,7 @@
           typeof taxa === "string" ? taxa : "R$ " + taxa;
 
         const lojaObj = lojasDinamicas.find(
-          (l) => l.nome.toLowerCase() === nomeLoja.toLowerCase(),
+          (l) => String(l.id) === String(id)
         );
         const whatsBox = document.getElementById("store-whatsapp-box");
         const whatsLink = document.getElementById("store-whatsapp-link");
@@ -2573,48 +2627,58 @@
         const menuContainer = document.getElementById("menu-container");
         menuContainer.innerHTML = "";
 
-        let itens = cardapiosExemplo[tipoCardapio];
-
-        if (!itens || tipoCardapio === "lojista") {
-          if (produtosVendedor && produtosVendedor.length > 0) {
-            itens = produtosVendedor.map((p) => ({
+        let itens = [];
+        if (lojaObj && lojaObj.id) {
+          const produtosDaLoja = produtosGlobal.filter(
+            (p) => String(p.loja_id) === String(lojaObj.id),
+          );
+          
+          if (produtosDaLoja && produtosDaLoja.length > 0) {
+            itens = produtosDaLoja.map((p) => ({
               nome: p.nome,
-              desc:
-                p.desc ||
-                p.descricao ||
-                "Produto preparado na hora com ingredientes frescos.",
-              preco: p.preco.startsWith("R$")
-                ? p.preco
-                : "R$ " + parseFloat(p.preco).toFixed(2).replace(".", ","),
+              desc: p.desc || p.descricao || "Produto preparado na hora com ingredientes frescos.",
+              precoFormatado: String(p.preco).startsWith("R$") ? p.preco : "R$ " + parseFloat(p.preco).toFixed(2).replace(".", ","),
+              promoFormatado: p.promo ? "R$ " + parseFloat(p.promo).toFixed(2).replace(".", ",") : null,
+              temFoto: !!p.tem_foto || !!p.temFoto,
+              tempo: p.tempo || "",
             }));
-          } else {
-            itens = [
-              {
-                nome: "Combo Especial da Casa",
-                desc: "Prato do dia feito na hora com ingredientes selecionados.",
-                preco: "R$ 25,00",
-              },
-              {
-                nome: "Bebida 500ml",
-                desc: "Refrigerante ou suco natural gelado.",
-                preco: "R$ 7,00",
-              },
-            ];
           }
         }
 
-        if (itens) {
+        if (itens && itens.length > 0) {
           itens.forEach((produto) => {
+            let precoHtml = `<div class="price">${produto.precoFormatado || produto.preco}</div>`;
+            if (produto.promoFormatado) {
+              precoHtml = `<div class="price" style="display:flex; align-items:center; gap:8px;">
+                              <span style="text-decoration: line-through; color: #999; font-size: 0.8rem;">${produto.precoFormatado}</span> 
+                              <span style="color: var(--primary-color); font-weight: bold;">${produto.promoFormatado}</span> 
+                              <span style="font-size:0.7rem; color:#ea1d2c;">(Promo)</span>
+                           </div>`;
+            }
+            
+            let fotoHtml = '';
+            if (produto.temFoto !== undefined) {
+               fotoHtml = `<div style="width: 60px; height: 60px; background: #eee; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-right: 12px;"><span style="font-size: 1.5rem;">${produto.temFoto ? "📸" : "🍔"}</span></div>`;
+            }
+
+            const tempoHtml = produto.tempo ? `<span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${produto.tempo}</span>` : '';
+
             menuContainer.innerHTML += `
-                        <div class="menu-item">
-                            <div class="menu-item-info">
-                                <h4>${produto.nome}</h4>
-                                <p>${produto.desc}</p>
-                                <div class="price">${produto.preco}</div>
+                        <div class="menu-item" style="align-items: flex-start;">
+                            ${fotoHtml}
+                            <div class="menu-item-info" style="flex-grow: 1;">
+                                <div style="display: flex; justify-content: space-between; width: 100%;">
+                                    <h4 style="margin:0; font-size: 1.05rem;">${produto.nome}</h4>
+                                    ${tempoHtml}
+                                </div>
+                                <p style="margin-top: 4px; font-size: 0.85rem; color: #777;">${produto.desc}</p>
+                                ${precoHtml}
                             </div>
-                            <button class="add-btn" onclick="adicionarAoPedido('${produto.nome.replace(/'/g, "\\'")}', '${produto.preco}', event)">+ Add</button>
+                            <button class="add-btn" style="align-self: center;" onclick="adicionarAoPedido('${produto.nome.replace(/'/g, "\\'")}', '${produto.promoFormatado || produto.precoFormatado || produto.preco}', event)">+ Add</button>
                         </div>`;
           });
+        } else {
+          menuContainer.innerHTML = `<div style="text-align:center; padding: 30px; color:#777;"><p>Nenhum produto cadastrado nesta loja ainda.</p></div>`;
         }
         mudarAba("loja");
       }
@@ -2748,11 +2812,17 @@
         const total = subtotal + taxa;
         const idPedido = "ped-" + Math.floor(1000 + Math.random() * 9000);
 
+        const storeTitle =
+          document.getElementById("store-title")?.innerText || "Minha Loja";
+        const lojaObj = lojasDinamicas.find(
+          (l) => l.nome.toLowerCase() === storeTitle.toLowerCase(),
+        );
+
         const pedidoData = {
           id: idPedido,
           cliente: usuarioAtual.nome,
-          loja:
-            document.getElementById("store-title")?.innerText || "Minha Loja",
+          loja: storeTitle,
+          loja_id: lojaObj ? lojaObj.id : null,
           total: total,
           tipo_entrega: tipoEntrega,
           status: "recebido",
@@ -3006,27 +3076,102 @@
             return;
           }
 
+          if (senhaLoja.length < 6) {
+            alert("A senha deve ter no mínimo 6 caracteres.");
+            return;
+          }
+
           nomeLojaFinal = nomeLoja;
           cidadeLojaFinal = cidadeLoja;
           whatsappLojaFinal = whatsappLoja;
 
           if (supabaseClient) {
             try {
-              const { error } = await supabaseClient.from("lojas").upsert([
-                {
-                  nome: nomeLoja,
-                  cidade: cidadeLoja,
-                  whatsapp: whatsappLoja,
-                  cnpj: cnpjLoja,
-                  senha: senhaLoja,
-                  taxa_entrega: 0,
-                  status: "ativa",
-                },
-              ]);
-              if (error) throw error;
-              console.log("✅ Loja cadastrada no Supabase com CNPJ/Senha");
+              // Limpa o CNPJ para criar um email falso e único para o Auth
+              const cleanCnpj = cnpjLoja.replace(/\D/g, "");
+              const pseudoEmail = `${cleanCnpj}@lojista.valedelivery.com`;
+
+              // 1. Tentar criar usuário no Supabase Auth
+              let { data: authData, error: authError } =
+                await supabaseClient.auth.signUp({
+                  email: pseudoEmail,
+                  password: senhaLoja,
+                });
+
+              // Se já existir no Auth, tentamos fazer login para pegar o ID
+              if (authError && authError.message.includes("User already registered")) {
+                const res = await supabaseClient.auth.signInWithPassword({
+                  email: pseudoEmail,
+                  password: senhaLoja,
+                });
+                authData = res.data;
+                authError = res.error;
+              }
+
+              if (authError) throw authError;
+
+              // 2. Salvar dados da loja na tabela
+              const { data: lojaExistente, error: erroBusca } = await supabaseClient
+                .from("lojas")
+                .select("*")
+                .eq("cnpj", cnpjLoja)
+                .single();
+
+              if (erroBusca && erroBusca.code !== "PGRST116") {
+                console.error("Erro ao buscar loja:", erroBusca);
+                throw erroBusca;
+              }
+
+              let insertData, error;
+              if (lojaExistente) {
+                const res = await supabaseClient
+                  .from("lojas")
+                  .update({
+                    nome: nomeLoja,
+                    cidade: cidadeLoja,
+                    whatsapp: whatsappLoja,
+                    senha: senhaLoja,
+                    auth_id: authData?.user?.id,
+                  })
+                  .eq("cnpj", cnpjLoja)
+                  .select();
+                insertData = res.data;
+                error = res.error;
+              } else {
+                const res = await supabaseClient
+                  .from("lojas")
+                  .insert([
+                    {
+                      nome: nomeLoja,
+                      cidade: cidadeLoja,
+                      whatsapp: whatsappLoja,
+                      cnpj: cnpjLoja,
+                      senha: senhaLoja,
+                      auth_id: authData?.user?.id,
+                      taxa_entrega: 0,
+                      status: "ativa",
+                    },
+                  ])
+                  .select();
+                insertData = res.data;
+                error = res.error;
+              }
+
+              if (error) {
+                console.error("Supabase insert error details:", error);
+                throw error;
+              }
+              if (insertData && insertData.length > 0)
+                lojaLogada = insertData[0];
+              console.log("✅ Loja cadastrada no Supabase com Auth");
             } catch (e) {
               console.warn("Erro ao salvar loja no Supabase:", e);
+              if (e.message && e.message.includes("User already registered")) {
+                alert("Este CNPJ já está cadastrado. Tente fazer login.");
+              } else {
+                alert("Erro ao cadastrar loja: " + (e.message || JSON.stringify(e)));
+              }
+              return;
             }
           }
         } else if (tipo === "login") {
@@ -3042,23 +3187,44 @@
 
           if (supabaseClient) {
             try {
+              const cleanCnpj = cnpjLogin.replace(/\D/g, "");
+              const pseudoEmail = `${cleanCnpj}@lojista.valedelivery.com`;
+
+              // 1. Fazer login no Auth do Supabase
+              const { data: authData, error: authError } =
+                await supabaseClient.auth.signInWithPassword({
+                  email: pseudoEmail,
+                  password: senhaLogin,
+                });
+
+              if (authError) {
+                console.error("Supabase login authError:", authError);
+                alert("Credenciais inválidas! Verifique CNPJ e Senha.");
+                return;
+              }
+
+              // 2. Buscar os dados da loja
               const { data, error } = await supabaseClient
                 .from("lojas")
                 .select("*")
                 .eq("cnpj", cnpjLogin)
-                .eq("senha", senhaLogin)
                 .single();
 
               if (error || !data) {
-                alert("Credenciais inválidas ou loja não encontrada!");
+                console.error("Supabase login dbError:", error);
+                alert("Loja não encontrada no banco de dados.");
                 return;
               }
+
+              lojaLogada = data;
 
               nomeLojaFinal = data.nome || "Minha Loja";
               cidadeLojaFinal = data.cidade || "Ubaíra";
               whatsappLojaFinal = data.whatsapp || "";
 
-              console.log("✅ Login Lojista realizado com sucesso no Supabase");
+              console.log(
+                "✅ Login Lojista realizado com sucesso via Supabase Auth",
+              );
             } catch (e) {
               console.warn("Erro no login de lojista:", e);
               alert("Erro ao tentar fazer login. Verifique sua conexão.");
@@ -3105,6 +3271,11 @@
           renderizarLojas();
         }
 
+        if (supabaseClient) {
+          await carregarProdutosSupabase();
+          await renderizarPainelPedidosLojista();
+        }
+
         mudarAba("painel-vendedor");
         voltarPerguntaLojista();
       }
@@ -3123,11 +3294,15 @@
         const taxaFormatada = taxaInput
           ? "R$ " + parseFloat(taxaInput).toFixed(2).replace(".", ",")
           : "Grátis";
-        const idx = lojasDinamicas.findIndex(
-          (l) =>
-            l.nome.toLowerCase() === nome.toLowerCase() ||
-            l.tipoCardapio === "lojista",
-        );
+        let idx = -1;
+        if (lojaLogada && lojaLogada.id) {
+          idx = lojasDinamicas.findIndex((l) => l.id === lojaLogada.id);
+        }
+        if (idx < 0) {
+          idx = lojasDinamicas.findIndex(
+            (l) => l.nome.toLowerCase() === nome.toLowerCase()
+          );
+        }
 
         if (idx >= 0) {
           lojasDinamicas[idx].nome = nome;
@@ -3136,7 +3311,7 @@
           lojasDinamicas[idx].whatsapp = whatsSel;
         } else {
           lojasDinamicas.push({
-            id: "loja-" + Date.now(),
+            id: (lojaLogada && lojaLogada.id) ? lojaLogada.id : "loja-" + Date.now(),
             nome: nome,
             cidade: cidSel,
             whatsapp: whatsSel,
@@ -3151,17 +3326,15 @@
 
         renderizarLojas();
 
-        if (supabaseClient) {
+        if (supabaseClient && lojaLogada && lojaLogada.id) {
           try {
-            const { error } = await supabaseClient.from("lojas").upsert([
-              {
+            const { error } = await supabaseClient.from("lojas").update({
                 nome: nome,
                 taxa_entrega: taxaInput ? parseFloat(taxaInput) : 0,
                 cidade: cidSel,
                 whatsapp: whatsSel,
                 status: "ativa",
-              },
-            ]);
+            }).eq('id', lojaLogada.id);
             if (error) console.info("Supabase info (lojas):", error.message);
             else console.log("✅ Loja salva no Supabase com cidade e WhatsApp");
           } catch (e) {
@@ -3213,7 +3386,13 @@
         // Carregar do Supabase se disponível
         if (supabaseClient) {
           try {
-            const { data } = await supabaseClient.from("pedidos").select("*");
+            let query = supabaseClient.from("pedidos").select("*");
+            if (lojaLogada && lojaLogada.id) {
+              query = query.eq("loja_id", lojaLogada.id);
+            } else if (lojaLogada && lojaLogada.nome) {
+              query = query.eq("loja", lojaLogada.nome);
+            }
+            const { data } = await query;
             if (data && data.length > 0) {
               data.forEach((dbPed) => {
                 const idx = pedidosGlobal.findIndex((p) => p.id === dbPed.id);
@@ -3239,7 +3418,11 @@
         // Renderizar Novos
         const containerNovos = document.getElementById("lista-pedidos-novos");
         const pedidosNovos = pedidosGlobal.filter(
-          (p) => p.status === "recebido",
+          (p) =>
+            p.status === "recebido" &&
+            (!lojaLogada ||
+              p.loja_id === lojaLogada.id ||
+              p.loja === lojaLogada.nome),
         );
         if (containerNovos) {
           if (pedidosNovos.length === 0) {
@@ -3282,7 +3465,11 @@
           "lista-pedidos-preparacao",
         );
         const pedidosPreparo = pedidosGlobal.filter(
-          (p) => p.status === "em_preparo",
+          (p) =>
+            p.status === "em_preparo" &&
+            (!lojaLogada ||
+              p.loja_id === lojaLogada.id ||
+              p.loja === lojaLogada.nome),
         );
         if (containerPreparo) {
           if (pedidosPreparo.length === 0) {
@@ -3326,7 +3513,11 @@
           "lista-pedidos-caminho",
         );
         const pedidosCaminho = pedidosGlobal.filter(
-          (p) => p.status === "a_caminho",
+          (p) =>
+            p.status === "a_caminho" &&
+            (!lojaLogada ||
+              p.loja_id === lojaLogada.id ||
+              p.loja === lojaLogada.nome),
         );
         if (containerCaminho) {
           if (pedidosCaminho.length === 0) {
@@ -3449,25 +3640,31 @@
 
         if (supabaseClient) {
           try {
+            const produtoPayload = {
+              nome,
+              descricao: desc,
+              preco: parseFloat(preco),
+              promo: promo ? parseFloat(promo) : null,
+              tempo,
+              tem_foto: !!foto,
+              created_at: new Date().toISOString(),
+            };
+            if (lojaLogada && lojaLogada.id) {
+              produtoPayload.loja_id = lojaLogada.id;
+            }
+
             const { data, error } = await supabaseClient
               .from("produtos")
-              .insert([
-                {
-                  nome,
-                  desc,
-                  preco: parseFloat(preco),
-                  promo: promo ? parseFloat(promo) : null,
-                  tempo,
-                  tem_foto: !!foto,
-                  created_at: new Date().toISOString(),
-                },
-              ])
+              .insert([produtoPayload])
               .select();
 
             if (error) {
               console.info("Supabase info (produtos):", error.message);
             } else {
               console.log("✅ Produto cadastrado no Supabase:", data);
+              if (data && data.length > 0) {
+                 produtosGlobal.push(data[0]);
+              }
             }
           } catch (e) {
             console.warn("Erro ao inserir produto no Supabase:", e);
