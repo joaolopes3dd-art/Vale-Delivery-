@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- Meta Tags Otimizadas para WebApp/PWA e SEO -->
+    <title>Vale Delivery - Sua região, sua comida</title>
+    <meta name="description" content="O melhor aplicativo de delivery para Ubaíra, Jiquiriçá e Mutuípe.">
+    <meta name="theme-color" content="#ea1d2c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <style>
+        /* =========================================================
+           1. VARIÁVEIS E RESET BÁSICO
+           ========================================================= */
+        :root { 
+            --primary-color: #ea1d2c; 
+            --whatsapp-color: #25D366; 
+            --bg-color: #f7f7f7;
+            --text-main: #3f3e3e;
+            --text-muted: #717171;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 10px rgba(0,0,0,0.08);
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-main); 
+            padding-bottom: 70px; /* Espaço para o menu inferior */
+        }
+
+        /* =========================================================
+           2. SPLASH SCREEN (TELA DE ABERTURA)
+           ========================================================= */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--primary-color); color: white;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 99999; transition: opacity 0.5s ease;
+        }
+        .splash-logo-container { 
+            width: 140px; height: 140px; margin-bottom: 15px; 
+            display: flex; justify-content: center; align-items: center; 
+        }
+        .splash-subtitle { 
+            font-size: 0.9rem; font-weight: bold; text-transform: uppercase; 
+            letter-spacing: 2px; margin-top: 5px; opacity: 0.9; 
+        }
+
+        /* =========================================================
+           3. LAYOUT GERAL E HEADER
+           ========================================================= */
+        .container { padding: 15px; max-width: 600px; margin: 0 auto; }
+        .page { display: none; } 
+        .page.active { display: block; animation: fadeIn 0.3s ease; } 
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        header { 
+            background: white; padding: 15px; display: flex; 
+            justify-content: space-between; align-items: center; 
+            position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow-sm); 
+        }
+        .app-brand { display: flex; align-items: center; gap: 8px; }
+        .app-logo { 
+            font-size: 1.5rem; background: var(--primary-color); border-radius: 8px; 
+            width: 38px; height: 38px; display: flex; align-items: center; 
+            justify-content: center; color: white; box-shadow: 0 2px 5px rgba(234, 29, 44, 0.3); padding: 5px;
+        }
+        .app-title-box { display: flex; flex-direction: column; }
+        .app-title { font-size: 1rem; font-weight: 800; color: #333; margin: 0; line-height: 1.1; }
+        .app-subtitle { font-size: 0.65rem; color: var(--primary-color); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .address { display: flex; flex-direction: column; align-items: flex-end; }
+        .address span.label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+        .location-select { 
+            font-size: 0.95rem; font-weight: bold; color: var(--primary-color); 
+            border: none; background: transparent; outline: none; 
+            appearance: none; cursor: pointer; margin-top: 2px; text-align: right; 
+        }
+
+        /* =========================================================
+           4. COMPONENTES REUTILIZÁVEIS (Botões, Inputs, Cards)
+           ========================================================= */
+        .section-title { font-size: 1.1rem; font-weight: bold; margin-bottom: 15px; color: var(--text-main); }
+        
+        .btn-primary { 
+            width: 100%; background: var(--primary-color); color: white; 
+            padding: 14px; border: none; border-radius: 8px; font-weight: bold; 
+            font-size: 1rem; cursor: pointer; margin-top: 10px; transition: 0.2s; 
+        }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-primary:disabled { background: #ccc !important; cursor: not-allowed; }
+        
+        .btn-outline { 
+            background: transparent; border: 1px solid var(--primary-color); 
+            color: var(--primary-color); padding: 6px 12px; border-radius: 6px; 
+            cursor: pointer; font-weight: bold; display: flex; 
+            align-items: center; justify-content: center; gap: 10px;
+        }
+
+        .form-card { background: white; padding: 20px; border-radius: 12px; box-shadow: var(--shadow-sm); margin-bottom: 15px;}
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; color: #555; }
+        .form-control { 
+            width: 100%; padding: 12px; border: 1px solid #ddd; 
+            border-radius: 8px; font-size: 1rem; outline: none; 
+        }
+        .form-control:focus { border-color: var(--primary-color); }
+
+        .secondary-header-banner { 
+            background: #333; height: 90px; width: 100%; position: relative; 
+            display: flex; align-items: center; padding: 0 15px;
+        }
+        .secondary-header-banner h3 { color: white; width: 100%; text-align: center; margin: 0; padding-right: 40px;}
+        .btn-voltar { 
+            background: white; border: none; padding: 8px 12px; 
+            border-radius: 20px; font-weight: bold; cursor: pointer; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10; 
+        }
+
+        /* =========================================================
+           5. TELA INICIAL (Busca, Categorias, Lojas)
+           ========================================================= */
+        .search-container { position: relative; margin-bottom: 20px; }
+        .search-container input { 
+            width: 100%; padding: 12px 15px 12px 40px; background: #f2f2f2; 
+            border: none; border-radius: 8px; font-size: 0.95rem; outline: none; 
+        }
+        .search-container .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+        .categories { display: flex; overflow-x: auto; gap: 15px; padding-bottom: 10px; margin-bottom: 15px; scrollbar-width: none; }
+        .categories::-webkit-scrollbar { display: none; }
+        .category-item { display: flex; flex-direction: column; align-items: center; min-width: 75px; cursor: pointer; }
+        .category-icon { 
+            width: 60px; height: 60px; background: white; border-radius: 12px; 
+            display: flex; justify-content: center; align-items: center; 
+            font-size: 1.8rem; box-shadow: var(--shadow-sm); margin-bottom: 5px; 
+        }
+        .category-item span { font-size: 0.8rem; font-weight: 500; color: var(--text-muted); }
+
+        .banners { display: flex; overflow-x: auto; gap: 15px; margin-bottom: 25px; scrollbar-width: none; }
+        .banners::-webkit-scrollbar { display: none; }
+        .banner { min-width: 280px; height: 130px; border-radius: 12px; padding: 20px; color: white; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+        .banner-1 { background: linear-gradient(135deg, #ff7e5f, #feb47b); }
+        .banner-2 { background: linear-gradient(135deg, #43cea2, #185a9d); }
+
+        .store-card { 
+            background: white; border-radius: 8px; padding: 15px; margin-bottom: 12px; 
+            display: flex; gap: 15px; align-items: center; cursor: pointer; box-shadow: var(--shadow-sm); 
+        }
+        .store-card:active { border-color: var(--primary-color); background: #fffcfc; }
+        .store-logo { width: 60px; height: 60px; border-radius: 50%; background: #f2f2f2; object-fit: cover; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .store-info { flex-grow: 1; }
+        .store-info h3 { font-size: 1rem; margin-bottom: 4px; color: var(--text-main); }
+        .store-meta { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+        .store-meta .rating { color: #e8a317; font-weight: bold; }
+        .store-delivery { font-size: 0.8rem; color: var(--text-muted); }
+        .store-delivery .free { color: #198754; font-weight: bold; }
+
+        /* =========================================================
+           6. MENU E DETALHES DA LOJA
+           ========================================================= */
+        .store-details-box { 
+            background: white; margin: -20px 15px 15px 15px; padding: 20px; 
+            border-radius: 12px; box-shadow: var(--shadow-md); position: relative; 
+            z-index: 5; text-align: center; 
+        }
+        .store-details-stats { display: flex; justify-content: center; gap: 15px; font-size: 0.85rem; color: var(--text-muted); margin-top: 5px; margin-bottom: 15px;}
+        
+        .menu-title { font-size: 1.2rem; font-weight: bold; margin: 15px; border-bottom: 2px solid var(--primary-color); display: inline-block; padding-bottom: 5px; }
+        .menu-item { background: white; border-radius: 12px; padding: 15px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow-sm); }
+        .menu-item-info { flex-grow: 1; padding-right: 15px; }
+        .menu-item-info h4 { font-size: 1.05rem; margin-bottom: 5px; color: #222; }
+        .menu-item-info p { font-size: 0.8rem; color: #777; margin-bottom: 10px; line-height: 1.3; }
+        .menu-item-info .price { font-weight: bold; color: var(--primary-color); font-size: 1rem; }
+        .add-btn { background-color: white; color: var(--primary-color); border: 1px solid var(--primary-color); padding: 6px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        /* =========================================================
+           7. CARRINHO, PEDIDOS E RASTREIO
+           ========================================================= */
+        .cart-item { background: white; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; box-shadow: var(--shadow-sm); }
+        .cart-item-name { font-weight: bold; color: #333; }
+        .cart-item-price { color: var(--primary-color); font-weight: bold; }
+        .cart-total { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; margin: 15px 0 20px 0; padding-top: 15px; border-top: 1px dashed #ccc; }
+
+        .tracking-card { background: white; padding: 25px 20px; border-radius: 12px; box-shadow: var(--shadow-sm); position: relative; margin-bottom: 15px;}
+        .tracking-step { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; position: relative; opacity: 0.4; transition: 0.3s;}
+        .tracking-step.active { opacity: 1; }
+        .tracking-step:not(:last-child)::after { content: ''; position: absolute; left: 20px; top: 45px; bottom: -20px; width: 2px; background: #eee; z-index: 1;}
+        .tracking-step.active:not(:last-child)::after { background: var(--primary-color); }
+        .step-icon { width: 40px; height: 40px; background: #f2f2f2; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; z-index: 2; position: relative;}
+        .tracking-step.active .step-icon { background: var(--primary-color); color: white; box-shadow: 0 0 10px rgba(234,29,44,0.3);}
+        
+        .flying-bag { position: fixed; font-size: 2rem; z-index: 9999; transition: all 0.6s cubic-bezier(0.25, 1, 0.5, 1); pointer-events: none; }
+        .bounce { animation: bounceIcon 0.3s ease; }
+        @keyframes bounceIcon { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
+
+        /* =========================================================
+           8. OUTROS (Perfil, Login, Busca, Stars)
+           ========================================================= */
+        .role-card { background: white; border: 1px solid #eee; padding: 20px; border-radius: 12px; margin-bottom: 15px; display: flex; align-items: center; gap: 15px; cursor: pointer; transition: 0.2s; box-shadow: var(--shadow-sm);}
+        .role-card:active { border-color: var(--primary-color); background: #fffcfc; transform: scale(0.98); }
+        .role-icon { font-size: 2.5rem; width: 60px; height: 60px; background: #f2f2f2; border-radius: 50%; display: flex; justify-content: center; align-items: center; }
+        .role-info h4 { font-size: 1.1rem; margin-bottom: 2px; color: #333;}
+        .role-info p { font-size: 0.85rem; color: #777; }
+
+        .profile-header { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; }
+        .profile-avatar { width: 70px; height: 70px; border-radius: 50%; background: #ddd; display: flex; justify-content: center; align-items: center; font-size: 2rem; overflow: hidden; box-shadow: var(--shadow-sm); }
+        .profile-menu { background: white; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm); }
+        .profile-menu-item { padding: 15px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; cursor: pointer; }
+        
+        .search-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+        .search-category-card { background: white; border-radius: 10px; padding: 20px 15px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-sm); font-weight: bold; font-size: 0.95rem; cursor: pointer; }
+
+        .star-rating { font-size: 3rem; color: #ddd; margin-bottom: 20px; cursor: pointer; display: flex; justify-content: center; gap: 10px; }
+        .star-rating .star:hover, .star-rating .star.active { color: #e8a317; }
+
+        /* =========================================================
+           9. NAVEGAÇÃO INFERIOR
+           ========================================================= */
+        .bottom-nav { 
+            position: fixed; bottom: 0; width: 100%; background: white; 
+            display: flex; justify-content: space-around; padding: 10px 0; 
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 100; border-top: 1px solid #f2f2f2; 
+        }
+        .nav-item { 
+            display: flex; flex-direction: column; align-items: center; 
+            color: #a6a6a6; text-decoration: none; font-size: 0.65rem; 
+            cursor: pointer; transition: 0.2s; position: relative; flex: 1;
+        }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-icon { font-size: 1.3rem; margin-bottom: 4px; position: relative; }
+        .badge-cart { 
+            position: absolute; top: -5px; right: -10px; background: var(--primary-color); 
+            color: white; font-size: 0.6rem; font-weight: bold; padding: 2px 6px; 
+            border-radius: 50%; display: none; 
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== TELA: SPLASH SCREEN ==================== -->
+    <div id="splash-screen">
+        <div class="splash-logo-container">
+            <svg viewBox="0 0 100 100" width="100%" height="100%">
+                <rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/>
+                <path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/>
+                <circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/>
+                <path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <p class="splash-subtitle">Sua região, sua comida</p>
+    </div>
+
+    <!-- ==================== TELA: LOGIN INICIAL ==================== -->
+    <div id="aba-login" class="page">
+        <div class="container" style="margin-top: 40px; text-align: center;">
+            <div style="background-color: var(--primary-color); width: 120px; height: 120px; border-radius: 25px; margin: 0 auto 10px auto; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(234, 29, 44, 0.4);">
+                <svg viewBox="0 0 100 100" width="80" height="80">
+                    <rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/>
+                    <path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/>
+                    <circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/>
+                    <path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <h1 style="font-size: 1.8rem; margin-bottom: 5px; color: #333;">Vale Delivery</h1>
+            <p style="color: var(--primary-color); font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 40px; font-size: 0.85rem;">Sua região, sua comida</p>
+            
+            <p style="color: #777; margin-bottom: 20px; font-size: 1.1rem;">Como você deseja acessar o app?</p>
+            
+            <div class="role-card" onclick="mudarAba('login-cliente')">
+                <div class="role-icon">🧑‍💻</div>
+                <div class="role-info" style="text-align: left;">
+                    <h4>Entrar como Cliente</h4>
+                    <p>Quero pedir comida e produtos</p>
+                </div>
+            </div>
+            
+            <div class="role-card" onclick="mudarAba('acesso-vendedor')">
+                <div class="role-icon">🏪</div>
+                <div class="role-info" style="text-align: left;">
+                    <h4>Sou Vendedor (Lojista)</h4>
+                    <p>Quero acessar ou cadastrar minha loja</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: LOGIN CLIENTE ==================== -->
+    <div id="aba-login-cliente" class="page">
+        <div class="secondary-header-banner" style="background: var(--primary-color);">
+            <button class="btn-voltar" onclick="mudarAba('login')">⬅ Voltar</button>
+            <h3>Acesso do Cliente</h3>
+        </div>
+        
+        <div class="container" style="margin-top: 20px;">
+            <button class="btn-outline" style="width: 100%; border-color: #ddd; color: #333; padding: 15px; margin-bottom: 25px; font-size: 1.05rem;" onclick="fazerLoginCliente('google')">
+                <svg width="24" height="24" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.73 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                Continuar com Google
+            </button>
+
+            <div style="text-align: center; color: #aaa; margin-bottom: 25px; position: relative;">
+                <span style="background: #f7f7f7; padding: 0 10px; position: relative; z-index: 2;">ou preencha seus dados</span>
+                <div style="position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #ddd; z-index: 1;"></div>
+            </div>
+
+            <div class="form-card">
+                <div class="form-group"><label>Seu Nome</label><input type="text" id="input-nome-cliente" class="form-control" placeholder="Como quer ser chamado?"></div>
+                <div class="form-group"><label>Número do WhatsApp</label><input type="tel" class="form-control" placeholder="(00) 00000-0000"></div>
+                
+                <button class="btn-primary" style="background: var(--whatsapp-color); margin-top: 20px; display: flex; justify-content: center; align-items: center; gap: 8px;" onclick="fazerLoginCliente('whatsapp')">
+                    <span style="font-size: 1.2rem;">💬</span> Entrar com WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== HEADER PRINCIPAL (DENTRO DO APP) ==================== -->
+    <header id="main-header" style="display: none;">
+        <div class="app-brand">
+            <div class="app-logo">
+                <svg viewBox="0 0 100 100" width="100%" height="100%">
+                    <rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/>
+                    <path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/>
+                    <circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/>
+                    <path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div class="app-title-box">
+                <h1 class="app-title">Vale Delivery</h1>
+                <span class="app-subtitle">Sua região, sua comida</span>
+            </div>
+        </div>
+        <div class="address">
+            <span class="label">Entregar em 📍</span>
+            <select class="location-select" id="city-selector" onchange="filtrarCidades(this.value)">
+                <option value="Ubaíra">Ubaíra, BA ▾</option>
+                <option value="Jiquiriçá">Jiquiriçá, BA ▾</option>
+                <option value="Mutuípe">Mutuípe, BA ▾</option>
+            </select>
+        </div>
+    </header>
+
+    <!-- ==================== TELA: HOME / INÍCIO ==================== -->
+    <div id="aba-inicio" class="page">
+        <div class="container">
+            <div class="search-container" onclick="mudarAba('busca')">
+                <span class="icon">🔍</span>
+                <input type="text" placeholder="Item ou loja" readonly>
+            </div>
+
+            <section class="categories">
+                <div class="category-item"><div class="category-icon">🍔</div><span>Lanches</span></div>
+                <div class="category-item"><div class="category-icon">🍕</div><span>Pizza</span></div>
+                <div class="category-item"><div class="category-icon">🍦</div><span>Sorvete</span></div>
+                <div class="category-item"><div class="category-icon">🍛</div><span>Almoço</span></div>
+                <div class="category-item"><div class="category-icon">☕</div><span>Cafeteria</span></div>
+            </section>
+
+            <section class="banners">
+                <div class="banner banner-1"><h3>Vale Delivery!</h3><p>O melhor da região</p></div>
+                <div class="banner banner-2"><h3>Fome de Pizza?</h3><p>Cupons de até R$ 15 OFF</p></div>
+            </section>
+
+            <h2 class="section-title">Lojas disponíveis: <span id="cidade-nome-title" style="color:var(--primary-color)">Ubaíra</span></h2>
+
+            <!-- Cards de Lojas - Ubaíra -->
+            <div class="store-card" data-cidade="Ubaíra" onclick="abrirLoja('hamburgueria', 'Burger Ubaíra', '⭐ 4.8', '30-40 min', 'Grátis', '5575999991111')">
+                <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=150&q=80" alt="Burger" class="store-logo">
+                <div class="store-info">
+                    <h3>Burger Ubaíra</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.8</span> • Lanches</div>
+                    <div class="store-delivery">30-40 min • <span class="free">Entrega Grátis</span></div>
+                </div>
+            </div>
+            <div class="store-card" data-cidade="Ubaíra" onclick="abrirLoja('pizzaria', 'Pizzaria Ubaíra', '⭐ 4.7', '45-50 min', 'R$ 3,00', '5575999991112')">
+                <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=150&q=80" alt="Pizza" class="store-logo">
+                <div class="store-info">
+                    <h3>Pizzaria Ubaíra</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.7</span> • Pizza</div>
+                    <div class="store-delivery">45-50 min • Taxa: R$ 3,00</div>
+                </div>
+            </div>
+            <div class="store-card" data-cidade="Ubaíra" onclick="abrirLoja('sorveteria', 'Açaí do Vale', '⭐ 4.9', '15-25 min', 'R$ 2,00', '5575999991113')">
+                <img src="https://images.unsplash.com/photo-1596649322049-34df7fcb8026?auto=format&fit=crop&w=150&q=80" alt="Açaí" class="store-logo">
+                <div class="store-info">
+                    <h3>Açaí do Vale</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.9</span> • Açaí e Gelados</div>
+                    <div class="store-delivery">15-25 min • Taxa: R$ 2,00</div>
+                </div>
+            </div>
+
+            <!-- Cards de Lojas - Jiquiriçá -->
+            <div class="store-card" data-cidade="Jiquiriçá" onclick="abrirLoja('hamburgueria', 'Jiqui Lanches', '⭐ 4.6', '25-35 min', 'R$ 4,00', '5575999992221')">
+                <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=150&q=80" alt="Lanche" class="store-logo">
+                <div class="store-info">
+                    <h3>Jiqui Lanches</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.6</span> • Lanches</div>
+                    <div class="store-delivery">25-35 min • Taxa: R$ 4,00</div>
+                </div>
+            </div>
+            <div class="store-card" data-cidade="Jiquiriçá" onclick="abrirLoja('pizzaria', 'Pizza Na Lenha', '⭐ 4.8', '40-55 min', 'R$ 3,00', '5575999992222')">
+                <img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=150&q=80" alt="Pizza" class="store-logo">
+                <div class="store-info">
+                    <h3>Pizza Na Lenha</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.8</span> • Pizza</div>
+                    <div class="store-delivery">40-55 min • Taxa: R$ 3,00</div>
+                </div>
+            </div>
+            <div class="store-card" data-cidade="Jiquiriçá" onclick="abrirLoja('sorveteria', 'Açaí Jiquiriçá', '⭐ 5.0', '10-20 min', 'R$ 2,50', '5575999992223')">
+                <img src="https://images.unsplash.com/photo-1528825871115-3581a5387919?auto=format&fit=crop&w=150&q=80" alt="Açaí" class="store-logo">
+                <div class="store-info">
+                    <h3>Açaí Jiquiriçá</h3>
+                    <div class="store-meta"><span class="rating">⭐ 5.0</span> • Açaí e Sorvetes</div>
+                    <div class="store-delivery">10-20 min • Taxa: R$ 2,50</div>
+                </div>
+            </div>
+
+            <!-- Cards de Lojas - Mutuípe -->
+            <div class="store-card" data-cidade="Mutuípe" onclick="abrirLoja('hamburgueria', 'Burger Mutuípe', '⭐ 4.5', '35-45 min', 'R$ 5,00', '5575999993331')">
+                <img src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=150&q=80" alt="Lanche" class="store-logo">
+                <div class="store-info">
+                    <h3>Burger Mutuípe</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.5</span> • Lanches</div>
+                    <div class="store-delivery">35-45 min • Taxa: R$ 5,00</div>
+                </div>
+            </div>
+            <div class="store-card" data-cidade="Mutuípe" onclick="abrirLoja('pizzaria', 'Pizzaria Mutuípe', '⭐ 4.9', '45-60 min', 'Grátis', '5575999993332')">
+                <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=150&q=80" alt="Pizza" class="store-logo">
+                <div class="store-info">
+                    <h3>Pizzaria Mutuípe</h3>
+                    <div class="store-meta"><span class="rating">⭐ 4.9</span> • Pizza</div>
+                    <div class="store-delivery">45-60 min • <span class="free">Entrega Grátis</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: BUSCA ==================== -->
+    <div id="aba-busca" class="page">
+        <div class="container">
+            <div class="search-container">
+                <span class="icon">🔍</span>
+                <input type="text" placeholder="O que você deseja pedir?">
+            </div>
+            
+            <h2 class="section-title">Categorias</h2>
+            <div class="search-grid">
+                <div class="search-category-card"><span class="emoji">🟣</span> Açaí</div>
+                <div class="search-category-card"><span class="emoji">🥟</span> Salgados</div>
+                <div class="search-category-card"><span class="emoji">🍦</span> Gelados</div>
+                <div class="search-category-card"><span class="emoji">🍛</span> Almoço</div>
+                <div class="search-category-card"><span class="emoji">☕</span> Cafeteria</div>
+                <div class="search-category-card"><span class="emoji">🍔</span> Hambúrguer</div>
+                <div class="search-category-card"><span class="emoji">🍕</span> Pizzas</div>
+                <div class="search-category-card"><span class="emoji">💊</span> Farmácia</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: PEDIDOS (CARRINHO) ==================== -->
+    <div id="aba-pedidos" class="page">
+        <div class="container" id="container-pedidos"></div>
+    </div>
+
+    <!-- ==================== TELA: RASTREIO ==================== -->
+    <div id="aba-rastreio" class="page">
+        <div class="secondary-header-banner" style="background: #ea1d2c;">
+            <h3 style="padding-right: 0;">Acompanhar Pedido</h3>
+        </div>
+        
+        <div class="container" style="margin-top: 10px;" id="container-rastreio">
+            <div style="text-align: center; padding-top: 50px;">
+                <div style="font-size: 3rem; margin-bottom: 10px;">🛵</div>
+                <h2 class="section-title">Nenhum pedido em andamento</h2>
+                <p style="color: #777;">Quando você fizer um pedido, poderá rastreá-lo aqui.</p>
+                <button class="btn-primary" style="margin-top: 20px; width: 60%;" onclick="mudarAba('inicio')">Fazer um Pedido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: AVALIAÇÃO ==================== -->
+    <div id="aba-avaliacao" class="page">
+        <div class="secondary-header-banner" style="background: var(--primary-color);">
+            <h3 style="padding-right: 0;">Avaliar Pedido</h3>
+        </div>
+        <div class="container" style="margin-top: 15px; text-align: center;">
+            <h2 class="section-title">O que achou do seu pedido?</h2>
+            <p style="color: #777; font-size: 0.9rem; margin-bottom: 20px;">Sua opinião nos ajuda a melhorar nossos serviços!</p>
+            
+            <div class="star-rating" id="container-stars">
+                <span class="star" onclick="setarNota(1)">★</span>
+                <span class="star" onclick="setarNota(2)">★</span>
+                <span class="star" onclick="setarNota(3)">★</span>
+                <span class="star" onclick="setarNota(4)">★</span>
+                <span class="star" onclick="setarNota(5)">★</span>
+            </div>
+
+            <div class="form-card" style="text-align: left;">
+                <div class="form-group">
+                    <label>Deixe sua opinião (Opcional)</label>
+                    <textarea class="form-control" rows="3" placeholder="O que você mais gostou ou o que podemos melhorar?"></textarea>
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="enviarAvaliacao()">Enviar Avaliação</button>
+            <button class="btn-outline" style="width: 100%; margin-top: 10px; border-color: #ccc; color: #777;" onclick="mudarAba('inicio')">Pular</button>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: PERFIL DO CLIENTE ==================== -->
+    <div id="aba-perfil" class="page">
+        <div class="container">
+            <div class="profile-header">
+                <div class="profile-avatar" id="perfil-foto">👤</div>
+                <div>
+                    <h2 id="perfil-nome">Cliente Vale</h2>
+                    <p style="color: #777; font-size: 0.9rem;">Sua conta</p>
+                </div>
+            </div>
+            
+            <div class="profile-menu">
+                <div class="profile-menu-item"><span>⚙️ Meus Dados</span> <span>></span></div>
+                <div class="profile-menu-item" onclick="mudarAba('enderecos')"><span>📍 Meus Endereços</span> <span>></span></div>
+                <div class="profile-menu-item"><span>❤️ Favoritos</span> <span>></span></div>
+                <div class="profile-menu-item" onclick="mudarAba('pagamentos')"><span>💳 Formas de Pagamento</span> <span>></span></div>
+                <div class="profile-menu-item" onclick="mudarAba('login');"><span>🚪 Sair da Conta</span> <span>></span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sub-telas de Perfil -->
+    <div id="aba-enderecos" class="page">
+        <div class="secondary-header-banner" style="background: var(--primary-color);">
+            <button class="btn-voltar" onclick="mudarAba('perfil')">⬅ Voltar</button>
+            <h3>Meus Endereços</h3>
+        </div>
+        
+        <div class="container" id="lista-enderecos" style="margin-top: 15px;">
+            <button class="btn-primary" id="btn-add-endereco" onclick="document.getElementById('lista-enderecos').style.display='none'; document.getElementById('form-novo-endereco').style.display='block';">+ Adicionar Novo Endereço</button>
+        </div>
+
+        <div class="container" id="form-novo-endereco" style="margin-top: 15px; display: none;">
+            <div class="form-card">
+                <h3 style="margin-bottom: 15px; color: var(--primary-color);">Novo Endereço</h3>
+                <div class="form-group">
+                    <label>Cidade</label>
+                    <select class="form-control" id="end-cidade">
+                        <option value="Ubaíra">Ubaíra</option>
+                        <option value="Jiquiriçá">Jiquiriçá</option>
+                        <option value="Mutuípe">Mutuípe</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Bairro</label><input type="text" class="form-control" id="end-bairro" placeholder="Ex: Centro"></div>
+                <div class="form-group"><label>Rua</label><input type="text" class="form-control" id="end-rua" placeholder="Nome da rua"></div>
+                <div class="form-group"><label>Número</label><input type="text" class="form-control" id="end-numero" placeholder="Nº da casa/prédio"></div>
+                <div class="form-group"><label>Ponto de Referência</label><input type="text" class="form-control" id="end-ref" placeholder="Ex: Ao lado da farmácia"></div>
+                <button class="btn-primary" onclick="salvarNovoEndereco()">Salvar Endereço</button>
+                <button class="btn-primary" style="background: #ccc; color: #333;" onclick="document.getElementById('form-novo-endereco').style.display='none'; document.getElementById('lista-enderecos').style.display='block';">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="aba-pagamentos" class="page">
+        <div class="secondary-header-banner" style="background: var(--primary-color);">
+            <button class="btn-voltar" onclick="mudarAba('perfil')">⬅ Voltar</button>
+            <h3>Pagamentos</h3>
+        </div>
+        
+        <div class="container" id="lista-pagamentos" style="margin-top: 15px;">
+            <button class="btn-primary" id="btn-add-pagamento" onclick="document.getElementById('lista-pagamentos').style.display='none'; document.getElementById('form-novo-pagamento').style.display='block';">+ Adicionar Pagamento</button>
+        </div>
+
+        <div class="container" id="form-novo-pagamento" style="margin-top: 15px; display: none;">
+            <div class="form-card">
+                <h3 style="margin-bottom: 15px; color: var(--primary-color);">Nova Forma de Pagamento</h3>
+                <div class="form-group">
+                    <label>Selecione o tipo</label>
+                    <select class="form-control" id="tipo-pagamento" onchange="verificarTroco(this.value)">
+                        <option value="credito">💳 Cartão de Crédito</option>
+                        <option value="debito">💳 Cartão de Débito</option>
+                        <option value="pix">💠 PIX</option>
+                        <option value="dinheiro">💵 Dinheiro</option>
+                    </select>
+                </div>
+                <div class="form-group" id="campo-troco" style="display: none;">
+                    <label>Precisa de troco para quanto?</label>
+                    <input type="text" class="form-control" id="input-troco" placeholder="Ex: 50,00 ou digite 'Não preciso'">
+                </div>
+                <button class="btn-primary" onclick="salvarNovoPagamento()">Salvar Pagamento</button>
+                <button class="btn-primary" style="background: #ccc; color: #333;" onclick="document.getElementById('form-novo-pagamento').style.display='none'; document.getElementById('lista-pagamentos').style.display='block';">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: ACESSO DE VENDEDOR ==================== -->
+    <div id="aba-acesso-vendedor" class="page">
+        <div class="secondary-header-banner" style="background: var(--primary-color);">
+            <button class="btn-voltar" onclick="mudarAba('login')">⬅ Voltar</button>
+            <h3>Acesso do Lojista</h3>
+        </div>
+        
+        <div class="container" style="margin-top: 10px;">
+            <div class="form-card" id="box-pergunta-lojista">
+                <h3 style="margin-bottom: 15px; color: var(--primary-color); text-align: center;">Bem-vindo, Lojista!</h3>
+                <p style="text-align: center; color: #777; margin-bottom: 20px;">Você já possui uma conta na plataforma?</p>
+                <button class="btn-primary" onclick="mostrarLoginLojista()">Sim, já tenho cadastro</button>
+                <button class="btn-outline" style="width: 100%; margin-top: 10px; border-color: #ccc; color: #333;" onclick="mostrarCadastroLojista()">Não, quero me cadastrar</button>
+            </div>
+
+            <div class="form-card" id="box-login-lojista" style="display: none;">
+                <h3 style="margin-bottom: 15px; color: var(--primary-color);">Entrar no Painel</h3>
+                <div class="form-group"><label>CNPJ</label><input type="text" class="form-control" placeholder="00.000.000/0000-00"></div>
+                <div class="form-group"><label>Senha</label><input type="password" class="form-control" placeholder="******"></div>
+                <button class="btn-primary" style="margin-top: 20px;" onclick="entrarPainelLojista('login')">Entrar</button>
+                <button class="btn-outline" style="width: 100%; margin-top: 10px; border-color: transparent; color: #777;" onclick="voltarPerguntaLojista()">Voltar</button>
+            </div>
+
+            <div class="form-card" id="box-cadastro-lojista" style="display: none;">
+                <h3 style="margin-bottom: 15px; color: var(--primary-color);">Nova Loja</h3>
+                <div class="form-group"><label>Nome da Loja</label><input type="text" id="cadastro-nome-loja" class="form-control" placeholder="Ex: Burger do Vale"></div>
+                <div class="form-group"><label>CNPJ</label><input type="text" class="form-control" placeholder="00.000.000/0000-00"></div>
+                <div class="form-group"><label>Senha</label><input type="password" class="form-control" placeholder="Crie uma senha"></div>
+                <button class="btn-primary" style="margin-top: 20px;" onclick="entrarPainelLojista('cadastro')">Cadastrar e Entrar</button>
+                <button class="btn-outline" style="width: 100%; margin-top: 10px; border-color: transparent; color: #777;" onclick="voltarPerguntaLojista()">Voltar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: PAINEL DO VENDEDOR ==================== -->
+    <div id="aba-painel-vendedor" class="page">
+        <div class="secondary-header-banner" style="background: #333;">
+            <button class="btn-voltar" onclick="mudarAba('login')">⬅ Sair</button>
+            <h3>Painel do Lojista</h3>
+        </div>
+        
+        <div class="container" style="margin-top: 15px;">
+            <!-- Dados da Loja -->
+            <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: var(--shadow-sm); text-align: center; margin-bottom: 20px;">
+                <h2 id="vendor-store-name-display" style="color: var(--primary-color); margin-bottom: 5px;">Minha Loja</h2>
+                <div style="color: #e8a317; font-size: 1.2rem; margin-bottom: 5px;" id="vendor-store-rating">
+                    ⭐⭐⭐⭐⭐ 4.8 <span style="color: #777; font-size: 0.8rem; text-decoration: none;">(Média)</span>
+                </div>
+                <p style="color: #777; font-size: 0.9rem;">Status: <span style="color: #25D366; font-weight: bold;">Ativa (Paga)</span></p>
+            </div>
+
+            <!-- Ganhos e Histórico -->
+            <div class="form-card">
+                <h3 class="section-title">💰 Ganhos da Semana</h3>
+                <div style="background: #f2f2f2; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 15px;">
+                    <p style="color: #777; font-size: 0.9rem; margin-bottom: 5px;">Total Faturado</p>
+                    <h2 style="color: #198754; font-size: 1.8rem;">R$ 845,00</h2>
+                </div>
+                <h4 style="font-size: 0.95rem; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px;">Últimos Pedidos</h4>
+                <div style="max-height: 150px; overflow-y: auto;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem; padding: 8px 0; border-bottom: 1px dashed #eee;">
+                        <span>#1023 - Cliente Vale</span><span style="color: #198754; font-weight: bold;">R$ 46,90</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem; padding: 8px 0; border-bottom: 1px dashed #eee;">
+                        <span>#1022 - João Silva</span><span style="color: #198754; font-weight: bold;">R$ 32,00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pedidos Recebidos -->
+            <div class="form-card">
+                <h3 class="section-title">📦 Pedidos Novos</h3>
+                <div id="lista-pedidos-novos">
+                    <div id="pedido-1024" style="background: #fffcfc; border: 1px solid var(--primary-color); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <span style="font-weight: bold; color: var(--primary-color);">#1024</span>
+                            <span id="badge-1024" style="font-size: 0.8rem; background: #ea1d2c; color: white; padding: 2px 8px; border-radius: 12px;">Novo</span>
+                        </div>
+                        <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Cliente:</strong> Cliente Vale</p>
+                        <p style="font-size: 0.9rem; margin-bottom: 5px;"><strong>Endereço:</strong> Rua das Flores, 123 (Ref: Farmácia)</p>
+                        <p style="font-size: 0.9rem; margin-bottom: 10px;"><strong>Pagamento:</strong> 💠 PIX</p>
+                        <div style="border-top: 1px dashed #ccc; padding-top: 10px; margin-bottom: 10px;">
+                            <p style="font-size: 0.85rem; color: #555;">1x Smash Duplo Bacon</p>
+                        </div>
+                        <button id="btn-1024" class="btn-primary" style="padding: 8px; font-size: 0.9rem;" onclick="aceitarPedido('pedido-1024')">Aceitar Pedido</button>
+                    </div>
+                </div>
+                <p id="msg-sem-novos" style="display: none; color: #777; font-size: 0.85rem; text-align: center; margin-top: 10px;">Nenhum pedido novo.</p>
+            </div>
+
+            <!-- Pedidos Em Preparação -->
+            <div class="form-card">
+                <h3 class="section-title">🍳 Em Preparação</h3>
+                <div id="lista-pedidos-preparacao">
+                    <p id="msg-sem-preparo" style="color: #777; font-size: 0.85rem; text-align: center; margin-top: 10px;">Nenhum pedido em preparação.</p>
+                </div>
+            </div>
+
+            <!-- Adicionar ao Cardápio -->
+            <div class="form-card">
+                <h3 class="section-title">📋 Adicionar Produto</h3>
+                <div class="form-group"><label>Foto</label><input type="file" id="prod-foto" accept="image/*" class="form-control" style="padding: 8px;"></div>
+                <div class="form-group"><label>Nome</label><input type="text" id="prod-nome" class="form-control" placeholder="Ex: Pizza Calabresa"></div>
+                <div class="form-group"><label>Descrição</label><textarea id="prod-desc" class="form-control" rows="2" placeholder="Ex: Massa fina..."></textarea></div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;"><label>Preço (R$)</label><input type="number" id="prod-preco" class="form-control" placeholder="0.00"></div>
+                    <div class="form-group" style="flex: 1;"><label>Promoção (R$)</label><input type="number" id="prod-promo" class="form-control" placeholder="Opcional"></div>
+                </div>
+                <div class="form-group"><label>Tempo Preparo</label><input type="text" id="prod-tempo" class="form-control" placeholder="Ex: 30-40 min"></div>
+                <button class="btn-primary" onclick="adicionarProdutoVendedor()">+ Adicionar</button>
+            </div>
+
+            <h3 class="section-title" style="margin-top: 20px;">Meus Produtos</h3>
+            <div id="lista-produtos-vendedor">
+                <p style="color: #777; font-size: 0.85rem; text-align: center;">Nenhum produto cadastrado.</p>
+            </div>
+
+            <!-- Preview Cardápio e Configurações -->
+            <button class="btn-primary" style="margin-top: 15px; background: #333;" onclick="verMeuCardapioLojista()">📋 Ver Meu Cardápio (Preview)</button>
+            <button class="btn-outline" style="margin-top: 25px; width: 100%; border-color: #777; color: #333;" onclick="mudarAba('inicio')">🛒 Usar o App como Cliente</button>
+            
+            <!-- Configurações Ocultas para simplificar visão -->
+            <div class="form-card" style="margin-top: 20px;">
+                <h3 class="section-title">⚙️ Configurações</h3>
+                <div class="form-group"><label>Nome da Loja</label><input type="text" id="config-nome-loja" class="form-control"></div>
+                <div class="form-group"><label>Taxa de Entrega (R$)</label><input type="number" id="config-taxa-entrega" class="form-control"></div>
+                <button class="btn-outline" style="width: 100%;" onclick="salvarConfigLoja()">Salvar Configs</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA: VISUALIZAÇÃO DE UMA LOJA ==================== -->
+    <div id="aba-loja" class="page">
+        <div class="secondary-header-banner" style="background: #222;">
+            <button class="btn-voltar" onclick="mudarAba('inicio')">⬅ Voltar</button>
+        </div>
+        
+        <div class="store-details-box">
+            <h2 id="store-title">Nome da Loja</h2>
+            <div class="store-details-stats">
+                <span id="store-rating">⭐ 0.0</span> • <span id="store-time">00 min</span> • <span id="store-fee" style="color: #ea1d2c; font-weight: bold;">Taxa</span>
+            </div>
+        </div>
+
+        <h3 class="menu-title">Cardápio</h3>
+        <div id="menu-container"></div>
+        <br><br>
+    </div>
+
+    <!-- ==================== NAVEGAÇÃO INFERIOR ==================== -->
+    <nav class="bottom-nav" id="main-nav" style="display: none;">
+        <div class="nav-item" id="nav-inicio" onclick="mudarAba('inicio')">
+            <span class="nav-icon">🏠</span><span>Início</span>
+        </div>
+        <div class="nav-item" id="nav-busca" onclick="mudarAba('busca')">
+            <span class="nav-icon">🔍</span><span>Busca</span>
+        </div>
+        <div class="nav-item" id="nav-pedidos" onclick="mudarAba('pedidos')">
+            <span class="nav-icon">🧾<span id="cart-badge" class="badge-cart">0</span></span>
+            <span>Pedidos</span>
+        </div>
+        <div class="nav-item" id="nav-rastreio" onclick="mudarAba('rastreio')">
+            <span class="nav-icon">🛵</span><span>Rastreio</span>
+        </div>
+        <div class="nav-item" id="nav-perfil" onclick="mudarAba('perfil')">
+            <span class="nav-icon">👤</span><span>Perfil</span>
+        </div>
+    </nav>
+
+    <!-- =========================================================
+         JAVASCRIPT OTIMIZADO
+         ========================================================= -->
+    <script>
+        // ---------------------------------------------------------
+        // VARIÁVEIS GLOBAIS E ESTADO DA APLICAÇÃO
+        // ---------------------------------------------------------
+        let meusPedidos = [];
+        let pedidoEmAndamento = false;
+        let notaAtual = 0;
+        let taxaEntregaAtual = 0;
+        
+        const usuarioAtual = { nome: "Cliente Visitante", foto: "" };
+
+        // [TODO FIREBASE]: Estas listas virão do Firestore no futuro
+        const meusEnderecos = [
+            { id: 'end-padrao', texto: '📍 Casa (Rua das Flores, 123 - Centro)', cidade: 'Ubaíra, BA', titulo: 'Casa', padrao: true }
+        ];
+        const meusPagamentos = [
+            { id: 'pag-padrao', texto: '💳 Cartão de Crédito (Final 4321)' },
+            { id: 'pag-2', texto: '💠 PIX' }
+        ];
+
+        // ---------------------------------------------------------
+        // INICIALIZAÇÃO
+        // ---------------------------------------------------------
+        document.addEventListener("DOMContentLoaded", () => {
+            filtrarCidades(document.getElementById('city-selector').value);
+            renderizarListaDeEnderecos();
+            renderizarListaDePagamentos();
+            
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById('main-header').style.display = 'none';
+            document.getElementById('main-nav').style.display = 'none';
+
+            // SplashScreen animada
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                splash.style.opacity = '0';
+                setTimeout(() => {
+                    splash.style.display = 'none';
+                    document.getElementById('aba-login').classList.add('active');
+                }, 500);
+            }, 2000); 
+        });
+
+        // ---------------------------------------------------------
+        // NAVEGAÇÃO ENTRE TELAS
+        // ---------------------------------------------------------
+        function mudarAba(nomeAba) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+            const telasSemMenu = ['login', 'login-cliente', 'acesso-vendedor', 'painel-vendedor', 'avaliacao'];
+            const telasSemHeader = ['login', 'login-cliente', 'acesso-vendedor', 'loja', 'enderecos', 'pagamentos', 'rastreio', 'painel-vendedor', 'avaliacao'];
+            
+            document.getElementById('main-header').style.display = telasSemHeader.includes(nomeAba) ? 'none' : 'flex';
+
+            if(telasSemMenu.includes(nomeAba)) {
+                document.getElementById('main-nav').style.display = 'none';
+            } else {
+                document.getElementById('main-nav').style.display = 'flex';
+                const navItem = document.getElementById('nav-' + nomeAba);
+                if(navItem) navItem.classList.add('active');
+            }
+
+            document.getElementById('aba-' + nomeAba).classList.add('active');
+            window.scrollTo(0, 0); 
+            
+            if(nomeAba === 'pedidos') renderizarPedidos();
+        }
+
+        // ---------------------------------------------------------
+        // FLUXO DO CLIENTE (Login, Busca, Filtros)
+        // ---------------------------------------------------------
+        function fazerLoginCliente(tipoLogin) {
+            // [TODO FIREBASE]: Implementar Firebase Auth (GoogleProvider)
+            if (tipoLogin === 'google') {
+                usuarioAtual.nome = "João da Silva";
+                usuarioAtual.foto = `https://ui-avatars.com/api/?name=Joao+Silva&background=ea1d2c&color=fff&size=150`;
+            } else {
+                const nomeDigitado = document.getElementById('input-nome-cliente').value;
+                usuarioAtual.nome = nomeDigitado || "Cliente Vale";
+                usuarioAtual.foto = `https://ui-avatars.com/api/?name=${encodeURIComponent(usuarioAtual.nome)}&background=25D366&color=fff&size=150`;
+            }
+            
+            document.getElementById('perfil-nome').innerText = usuarioAtual.nome;
+            document.getElementById('perfil-foto').innerHTML = `<img src="${usuarioAtual.foto}" style="width: 100%; height: 100%; object-fit: cover;">`;
+            mudarAba('inicio');
+        }
+
+        function filtrarCidades(cidade) {
+            document.getElementById('cidade-nome-title').innerText = cidade;
+            document.querySelectorAll('.store-card').forEach(card => {
+                card.style.display = (card.getAttribute('data-cidade') === cidade) ? 'flex' : 'none';
+            });
+        }
+
+        // ---------------------------------------------------------
+        // GESTÃO DE ENDEREÇOS E PAGAMENTOS
+        // ---------------------------------------------------------
+        function renderizarListaDeEnderecos() {
+            const lista = document.getElementById('lista-enderecos');
+            lista.innerHTML = '';
+            meusEnderecos.forEach(end => {
+                const badge = end.padrao ? `<span style="color: var(--primary-color); font-weight: bold; font-size: 0.85rem;">⭐ Padrão</span>` : '';
+                lista.innerHTML += `
+                    <div class="info-card">
+                        <div><h4>${end.titulo}</h4><p>${end.texto.replace('📍 ', '')}</p><p>${end.cidade}</p></div>
+                        ${badge} ${!end.padrao ? `<button class="btn-outline">Remover</button>` : ''}
+                    </div>`;
+            });
+            lista.innerHTML += `<button class="btn-primary" onclick="document.getElementById('lista-enderecos').style.display='none'; document.getElementById('form-novo-endereco').style.display='block';">+ Adicionar Novo Endereço</button>`;
+        }
+
+        function salvarNovoEndereco() {
+            // [TODO FIREBASE]: Fazer 'addDoc' na coleção 'Enderecos'
+            const bairro = document.getElementById('end-bairro').value;
+            const rua = document.getElementById('end-rua').value;
+            const numero = document.getElementById('end-numero').value;
+            const ref = document.getElementById('end-ref').value;
+
+            if(!bairro || !rua || !numero) return alert("Preencha Bairro, Rua e Número!");
+
+            const textoEnd = `📍 ${rua}, ${numero} - ${bairro}${ref ? ` (Ref: ${ref})` : ''}`;
+            meusEnderecos.push({ 
+                id: 'end-' + Date.now(), texto: textoEnd, 
+                cidade: document.getElementById('end-cidade').value, titulo: 'Novo Endereço', padrao: false 
+            });
+
+            renderizarListaDeEnderecos();
+            ['end-bairro', 'end-rua', 'end-numero', 'end-ref'].forEach(id => document.getElementById(id).value = '');
+            
+            document.getElementById('form-novo-endereco').style.display = 'none';
+            document.getElementById('lista-enderecos').style.display = 'block';
+        }
+
+        function renderizarListaDePagamentos() {
+            const lista = document.getElementById('lista-pagamentos');
+            lista.innerHTML = '';
+            meusPagamentos.forEach(pag => {
+                lista.innerHTML += `<div class="info-card"><div><h4>${pag.texto}</h4></div><button class="btn-outline">Remover</button></div>`;
+            });
+            lista.innerHTML += `<button class="btn-primary" onclick="document.getElementById('lista-pagamentos').style.display='none'; document.getElementById('form-novo-pagamento').style.display='block';">+ Adicionar Pagamento</button>`;
+        }
+
+        function salvarNovoPagamento() {
+            // [TODO FIREBASE]: Salvar preferência de pagamento no perfil do usuário
+            const select = document.getElementById('tipo-pagamento');
+            meusPagamentos.push({ id: 'pag-' + Date.now(), texto: select.options[select.selectedIndex].text });
+            renderizarListaDePagamentos();
+            document.getElementById('form-novo-pagamento').style.display = 'none';
+            document.getElementById('lista-pagamentos').style.display = 'block';
+        }
+
+        function verificarTroco(valorSelecionado) {
+            document.getElementById('campo-troco').style.display = (valorSelecionado === 'dinheiro') ? 'block' : 'none';
+        }
+
+        // ---------------------------------------------------------
+        // CARRINHO E FUNCIONALIDADE DA LOJA
+        // ---------------------------------------------------------
+        const cardapiosExemplo = {
+            'hamburgueria': [{ nome: 'Smash Duplo Bacon', desc: 'Pão brioche, 2x carnes 90g, queijo.', preco: 'R$ 28,90' }],
+            'pizzaria': [{ nome: 'Pizza Calabresa', desc: 'Massa fina, molho, mussarela.', preco: 'R$ 45,00' }],
+            'sorveteria': [{ nome: 'Açaí 500ml', desc: 'Leite em pó, granola.', preco: 'R$ 18,00' }]
+        };
+
+        function abrirLoja(tipoCardapio, nomeLoja, avaliacao, tempo, taxa) {
+            taxaEntregaAtual = taxa.toLowerCase().includes('grátis') ? 0 : parseFloat(taxa.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+
+            document.getElementById('store-title').innerText = nomeLoja;
+            document.getElementById('store-rating').innerText = avaliacao;
+            document.getElementById('store-time').innerText = tempo;
+            document.getElementById('store-fee').innerText = taxa;
+            
+            const menuContainer = document.getElementById('menu-container');
+            menuContainer.innerHTML = '';
+            
+            // [TODO FIREBASE]: Fazer 'getDocs' na coleção 'Produtos' usando o ID da loja
+            const itens = cardapiosExemplo[tipoCardapio] || cardapiosExemplo['cardapio-lojista']; // Puxa o teste do lojista se existir
+            
+            if(itens) {
+                itens.forEach(produto => {
+                    menuContainer.innerHTML += `
+                        <div class="menu-item">
+                            <div class="menu-item-info"><h4>${produto.nome}</h4><p>${produto.desc}</p><div class="price">${produto.preco}</div></div>
+                            <button class="add-btn" onclick="adicionarAoPedido('${produto.nome}', '${produto.preco}', event)">+ Add</button>
+                        </div>`;
+                });
+            }
+            mudarAba('loja');
+        }
+
+        function adicionarAoPedido(nomeItem, precoItem, event) {
+            // Animação de voar pro carrinho
+            const flyingBag = document.createElement('div');
+            flyingBag.innerHTML = `<div style="background:var(--primary-color);width:45px;height:45px;border-radius:10px;padding:6px;box-shadow:var(--shadow-md)"><svg viewBox="0 0 100 100" width="100%" height="100%"><rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/><path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/><circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/><path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+            flyingBag.className = 'flying-bag';
+            document.body.appendChild(flyingBag);
+            flyingBag.style.left = event.clientX + 'px';
+            flyingBag.style.top = event.clientY + 'px';
+
+            const cartIcon = document.getElementById('nav-pedidos');
+            const targetRect = cartIcon.getBoundingClientRect();
+
+            setTimeout(() => {
+                flyingBag.style.left = (targetRect.left + targetRect.width / 2 - 20) + 'px';
+                flyingBag.style.top = (targetRect.top - 5) + 'px';
+                flyingBag.style.opacity = '0';
+                flyingBag.style.transform = 'scale(0.3)';
+            }, 10);
+
+            setTimeout(() => {
+                flyingBag.remove();
+                meusPedidos.push({ nome: nomeItem, preco: precoItem });
+                atualizarBadge();
+                cartIcon.classList.add('bounce');
+                setTimeout(() => cartIcon.classList.remove('bounce'), 300);
+            }, 600);
+        }
+
+        function atualizarBadge() {
+            const badge = document.getElementById('cart-badge');
+            badge.innerText = meusPedidos.length;
+            badge.style.display = meusPedidos.length > 0 ? 'block' : 'none';
+        }
+
+        function limparCarrinho() {
+            meusPedidos = [];
+            atualizarBadge();
+            renderizarPedidos();
+        }
+
+        window.atualizarValoresCarrinho = function(modoEntrega) {
+            let subtotal = meusPedidos.reduce((acc, item) => acc + parseFloat(item.preco.replace('R$ ', '').replace(',', '.')), 0);
+            let taxaCalculada = (modoEntrega === 'retirada') ? 0 : taxaEntregaAtual;
+            
+            document.getElementById('carrinho-taxa-valor').innerText = (modoEntrega === 'retirada') ? 'Retirada (Grátis)' : (taxaEntregaAtual === 0 ? 'Grátis' : 'R$ ' + taxaEntregaAtual.toFixed(2).replace('.', ','));
+            document.getElementById('carrinho-total-valor').innerText = 'R$ ' + (subtotal + taxaCalculada).toFixed(2).replace('.', ',');
+        };
+
+        window.toggleEndereco = function(valor) {
+            const box = document.getElementById('box-endereco');
+            if(box) box.style.display = (valor === 'retirada') ? 'none' : 'block';
+            atualizarValoresCarrinho(valor);
+        };
+
+        function renderizarPedidos() {
+            const container = document.getElementById('container-pedidos');
+            if(meusPedidos.length === 0) {
+                container.innerHTML = `<div style="text-align: center; padding-top: 50px;"><div style="font-size: 3rem; margin-bottom: 10px;">🧾</div><h2 class="section-title">Carrinho Vazio</h2><p style="color: #777;">Adicione itens de uma loja para ver aqui.</p></div>`;
+                return;
+            }
+
+            let subtotal = 0;
+            let html = '<h2 class="section-title">Resumo do Pedido</h2>';
+            meusPedidos.forEach(item => {
+                subtotal += parseFloat(item.preco.replace('R$ ', '').replace(',', '.'));
+                html += `<div class="cart-item"><span class="cart-item-name">${item.nome}</span><span class="cart-item-price">${item.preco}</span></div>`;
+            });
+
+            const optEnd = meusEnderecos.map(end => `<option value="${end.id}">${end.texto}</option>`).join('') + `<option value="novo">+ Adicionar novo endereço...</option>`;
+            const optPag = meusPagamentos.map(pag => `<option value="${pag.id}">${pag.texto}</option>`).join('') + `<option value="novo">+ Adicionar nova forma de pagamento...</option>`;
+
+            html += `
+                <div style="margin-top: 20px; border-top: 1px dashed #ccc; padding-top: 15px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 1rem; color: #555; margin-bottom: 8px;"><span>Subtotal:</span><span>R$ ${subtotal.toFixed(2).replace('.', ',')}</span></div>
+                    <div style="display: flex; justify-content: space-between; font-size: 1rem; color: #555; margin-bottom: 15px;"><span>Taxa de Entrega:</span><span id="carrinho-taxa-valor" style="color: var(--primary-color); font-weight: bold;">...</span></div>
+                    <div class="cart-total" style="border-top: none; margin-top: 0; padding-top: 0; font-size: 1.3rem;"><span>Total a Pagar:</span><span id="carrinho-total-valor">R$ 0,00</span></div>
+                </div>
+                
+                <div class="form-group" style="margin-top: 15px;"><label>Como deseja receber?</label><select class="form-control" id="tipo-entrega" onchange="toggleEndereco(this.value)"><option value="entrega">🛵 Entrega no Endereço</option><option value="retirada">🏬 Retirar na Loja</option></select></div>
+                <div class="form-group" id="box-endereco" style="margin-top: 10px;"><label>Endereço de Entrega</label><select class="form-control" id="endereco-selecionado">${optEnd}</select></div>
+                <div class="form-group" style="margin-top: 10px; background: #fffcfc; border: 1px dashed var(--primary-color); padding: 15px; border-radius: 8px;">
+                    <label>Forma de Pagamento</label><select class="form-control" id="pagamento-selecionado">${optPag}</select>
+                    <p style="color: var(--primary-color); font-size: 0.85rem; margin-top: 8px; font-weight: bold;">⚠️ Pagamento realizado na entrega ou coleta.</p>
+                </div>
+                
+                <button class="btn-primary" onclick="fecharPedido()">Finalizar Pedido</button>
+                <div style="text-align:center; margin-top:15px;"><span style="color:#ea1d2c; font-size:0.8rem; cursor:pointer; font-weight:bold;" onclick="limparCarrinho()">Esvaziar Carrinho</span></div>
+            `;
+            container.innerHTML = html;
+            setTimeout(() => { atualizarValoresCarrinho('entrega'); }, 50);
+        }
+
+        // ---------------------------------------------------------
+        // RASTREIO E AVALIAÇÃO
+        // ---------------------------------------------------------
+        function fecharPedido() {
+            // [TODO FIREBASE]: 'addDoc' na coleção 'Pedidos' enviando o array meusPedidos
+            meusPedidos = []; 
+            atualizarBadge();
+            pedidoEmAndamento = true;
+            mudarAba('rastreio');
+            iniciarRastreioAnimado(document.getElementById('tipo-entrega').value);
+        }
+
+        function iniciarRastreioAnimado(tipoEntrega) {
+            // [TODO FIREBASE]: Isso aqui no futuro usará 'onSnapshot' para ouvir as mudanças feitas pelo lojista
+            const container = document.getElementById('container-rastreio');
+            const isRetirada = tipoEntrega === 'retirada';
+            
+            container.innerHTML = `
+                <div class="tracking-card">
+                    <h3 style="margin-bottom: 20px; text-align: center; color:#333;">Status do Pedido</h3>
+                    <div class="tracking-step" id="step-1"><div class="step-icon">📋</div><div class="step-info"><h4>Pedido Recebido</h4><p id="time-1">Aguardando...</p></div></div>
+                    <div class="tracking-step" id="step-2"><div class="step-icon">🍳</div><div class="step-info"><h4>Em Preparação</h4><p id="time-2">Aguardando...</p></div></div>
+                    <div class="tracking-step" id="step-3"><div class="step-icon">${isRetirada ? '🛍️' : '🛵'}</div><div class="step-info"><h4>${isRetirada ? 'Pronto para Retirar' : 'A Caminho'}</h4><p id="time-3">Aguardando...</p></div></div>
+                    <div class="tracking-step" id="step-4"><div class="step-icon">📍</div><div class="step-info"><h4>${isRetirada ? 'Pedido Retirado' : 'Entregue'}</h4><p id="time-4">Aguardando...</p></div></div>
+                </div>
+                <button class="btn-primary" id="btn-concluir-pedido" style="background: #ccc; pointer-events: none;" onclick="concluirEntrega()">Aguardando andamento...</button>
+            `;
+
+            const formataHora = (d) => d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+            const now = new Date();
+            
+            document.getElementById('step-1').classList.add('active');
+            document.getElementById('time-1').innerText = formataHora(now);
+            
+            // Simulação de fluxo do tempo (Mock)
+            setTimeout(() => {
+                if(!pedidoEmAndamento) return;
+                document.getElementById('step-2').classList.add('active');
+                document.getElementById('time-2').innerText = 'Iniciado às ' + formataHora(now);
+            }, 3000);
+            
+            setTimeout(() => {
+                if(!pedidoEmAndamento) return;
+                document.getElementById('step-3').classList.add('active');
+                document.getElementById('time-3').innerText = isRetirada ? 'Pode vir buscar!' : 'Chegando...';
+                
+                const btn = document.getElementById('btn-concluir-pedido');
+                btn.style.background = '#333';
+                btn.style.pointerEvents = 'auto';
+                btn.innerText = isRetirada ? 'Confirmar Retirada' : 'Recebi o Pedido';
+            }, 6000);
+        }
+
+        function concluirEntrega() {
+            // [TODO FIREBASE]: 'updateDoc' alterando status do Pedido para concluido
+            document.getElementById('step-4').classList.add('active'); 
+            document.getElementById('time-4').innerText = 'Finalizado';
+            pedidoEmAndamento = false;
+            setTimeout(() => mudarAba('avaliacao'), 500);
+        }
+
+        function setarNota(nota) {
+            notaAtual = nota;
+            document.querySelectorAll('#container-stars .star').forEach((star, index) => {
+                if (index < nota) { star.classList.add('active'); star.style.color = '#e8a317'; } 
+                else { star.classList.remove('active'); star.style.color = '#ddd'; }
+            });
+        }
+
+        function enviarAvaliacao() {
+            if(notaAtual === 0) return alert('Por favor, selecione de 1 a 5 estrelas!');
+            alert('Avaliação enviada com sucesso! Muito obrigado.');
+            notaAtual = 0; setarNota(0);
+            document.querySelector('#aba-avaliacao textarea').value = '';
+            mudarAba('inicio');
+        }
+
+        // ---------------------------------------------------------
+        // FLUXO DO LOJISTA (Painel, Produtos, Status)
+        // ---------------------------------------------------------
+        const boxPergunta = () => document.getElementById('box-pergunta-lojista');
+        const boxLogin = () => document.getElementById('box-login-lojista');
+        const boxCadastro = () => document.getElementById('box-cadastro-lojista');
+
+        function mostrarLoginLojista() { boxPergunta().style.display = 'none'; boxLogin().style.display = 'block'; }
+        function mostrarCadastroLojista() { boxPergunta().style.display = 'none'; boxCadastro().style.display = 'block'; }
+        function voltarPerguntaLojista() { boxLogin().style.display = 'none'; boxCadastro().style.display = 'none'; boxPergunta().style.display = 'block'; }
+
+        function entrarPainelLojista(tipo) {
+            // [TODO FIREBASE]: Auth login/register para o Lojista
+            if(tipo === 'cadastro') {
+                const nomeLoja = document.getElementById('cadastro-nome-loja').value;
+                if(nomeLoja) {
+                    document.getElementById('vendor-store-name-display').innerText = nomeLoja;
+                    document.getElementById('config-nome-loja').value = nomeLoja;
+                }
+            }
+            mudarAba('painel-vendedor');
+            voltarPerguntaLojista();
+        }
+
+        function salvarConfigLoja() {
+            const nome = document.getElementById('config-nome-loja').value;
+            if(nome) document.getElementById('vendor-store-name-display').innerText = nome;
+            alert('Configurações salvas!');
+        }
+
+        function aceitarPedido(idPedido) {
+            // [TODO FIREBASE]: 'updateDoc' status para 'em preparo'
+            const pedidoCard = document.getElementById(idPedido);
+            const badge = document.getElementById('badge-' + idPedido.split('-')[1]);
+            const btn = document.getElementById('btn-' + idPedido.split('-')[1]);
+            
+            document.getElementById('msg-sem-preparo').style.display = 'none';
+            badge.innerText = 'Em Preparo'; badge.style.background = '#e8a317';
+            
+            btn.innerText = 'Saiu para Entregar';
+            btn.style.background = '#333';
+            btn.onclick = () => despacharPedido(idPedido);
+            
+            document.getElementById('lista-pedidos-preparacao').appendChild(pedidoCard);
+            if(document.getElementById('lista-pedidos-novos').children.length === 0) {
+                document.getElementById('msg-sem-novos').style.display = 'block';
+            }
+        }
+
+        function despacharPedido(idPedido) {
+            // [TODO FIREBASE]: 'updateDoc' status para 'a caminho'
+            const badge = document.getElementById('badge-' + idPedido.split('-')[1]);
+            const btn = document.getElementById('btn-' + idPedido.split('-')[1]);
+            
+            badge.innerText = 'A Caminho'; badge.style.background = '#25D366';
+            btn.innerText = 'Encerrar Pedido'; btn.style.background = '#ea1d2c'; 
+            
+            btn.onclick = () => {
+                document.getElementById(idPedido).remove();
+                if(document.getElementById('lista-pedidos-preparacao').children.length === 1) { 
+                    document.getElementById('msg-sem-preparo').style.display = 'block';
+                }
+            };
+        }
+
+        let produtosVendedor = [];
+
+        function adicionarProdutoVendedor() {
+            // [TODO FIREBASE]: 'addDoc' na coleção 'Produtos'
+            const nome = document.getElementById('prod-nome').value;
+            const desc = document.getElementById('prod-desc').value;
+            const preco = document.getElementById('prod-preco').value;
+            const promo = document.getElementById('prod-promo').value;
+            const tempo = document.getElementById('prod-tempo').value;
+            const foto = document.getElementById('prod-foto').value; 
+
+            if(!nome || !preco) return alert('Nome e Preço Normal são obrigatórios!'); 
+
+            produtosVendedor.push({ nome, desc, preco, promo, tempo, temFoto: !!foto });
+            renderizarProdutosVendedor();
+            
+            ['prod-nome', 'prod-desc', 'prod-preco', 'prod-promo', 'prod-tempo', 'prod-foto'].forEach(id => document.getElementById(id).value = '');
+        }
+
+        function renderizarProdutosVendedor() {
+            const container = document.getElementById('lista-produtos-vendedor');
+            container.innerHTML = '';
+            
+            if(produtosVendedor.length === 0) {
+                container.innerHTML = '<p style="color: #777; font-size: 0.85rem; text-align: center;">Nenhum produto cadastrado ainda.</p>';
+                return;
+            }
+            
+            produtosVendedor.forEach(prod => {
+                const precoFormatado = parseFloat(prod.preco).toFixed(2).replace('.', ',');
+                let precoExibicao = `R$ ${precoFormatado}`;
+                
+                if(prod.promo) {
+                    const promoFmt = parseFloat(prod.promo).toFixed(2).replace('.', ',');
+                    precoExibicao = `<span style="text-decoration: line-through; color: #999; font-size: 0.8rem;">R$ ${precoFormatado}</span> <span style="color: var(--primary-color); font-weight: bold;">R$ ${promoFmt}</span> <span style="font-size:0.7rem; color:#ea1d2c;">(Promo)</span>`;
+                }
+
+                container.innerHTML += `
+                    <div class="menu-item" style="align-items: flex-start; gap: 12px;">
+                        <div style="width: 60px; height: 60px; background: #eee; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;"><span style="font-size: 1.5rem;">${prod.temFoto ? '📸' : '🍔'}</span></div>
+                        <div style="flex-grow: 1;">
+                            <div style="display: flex; justify-content: space-between; width: 100%;"><h4 style="margin:0; font-size: 1.05rem; color: #222;">${prod.nome}</h4><span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${prod.tempo || 'N/I'}</span></div>
+                            <p style="margin: 2px 0 5px 0; font-size: 0.85rem; color: #777;">${prod.desc || 'Sem descrição'}</p>
+                            <div style="font-size: 1rem;">${precoExibicao}</div>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function verMeuCardapioLojista() {
+            if(produtosVendedor.length === 0) return alert('Você precisa adicionar produtos primeiro!');
+
+            const nome = document.getElementById('config-nome-loja').value || document.getElementById('vendor-store-name-display').innerText;
+            const taxaInput = document.getElementById('config-taxa-entrega').value;
+            const taxa = (taxaInput && parseFloat(taxaInput) > 0) ? 'R$ ' + parseFloat(taxaInput).toFixed(2).replace('.', ',') : 'Grátis';
+
+            cardapiosExemplo['cardapio-lojista'] = produtosVendedor.map(prod => ({
+                nome: prod.nome, desc: prod.desc || 'Sem descrição', preco: 'R$ ' + parseFloat(prod.promo || prod.preco).toFixed(2).replace('.', ',')
+            }));
+
+            abrirLoja('cardapio-lojista', nome, '⭐ 5.0', '30-45 min', taxa);
+            
+            const btnVoltar = document.querySelector('#aba-loja .btn-voltar');
+            btnVoltar.setAttribute('onclick', "mudarAba('painel-vendedor'); restaurarBtnVoltarLoja();");
+        }
+
+        function restaurarBtnVoltarLoja() {
+            document.querySelector('#aba-loja .btn-voltar').setAttribute('onclick', "mudarAba('inicio')");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Vale Delivery",
+  "description": "O melhor aplicativo de delivery para Ubaíra, Jiquiriçá e Mutuípe.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
