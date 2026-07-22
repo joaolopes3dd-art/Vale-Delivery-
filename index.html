@@ -1739,7 +1739,7 @@
 
         <!-- Adicionar ao Cardápio -->
         <div class="form-card">
-          <h3 class="section-title">📋 Adicionar Produto</h3>
+          <h3 class="section-title" id="title-form-prod-vendedor">📋 Adicionar Produto</h3>
           <div class="form-group">
             <label>Foto</label
             ><input
@@ -1797,9 +1797,14 @@
               placeholder="Ex: 30-40 min"
             />
           </div>
-          <button class="btn-primary" onclick="adicionarProdutoVendedor()">
-            + Adicionar
-          </button>
+          <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button class="btn-primary" style="flex: 1;" id="btn-salvar-prod-vendedor" onclick="adicionarProdutoVendedor()">
+              + Adicionar Produto
+            </button>
+            <button class="btn-outline" style="flex: 1; display: none;" id="btn-cancelar-edit-prod" onclick="cancelarEdicaoProduto()">
+              Cancelar
+            </button>
+          </div>
         </div>
 
         <h3 class="section-title" style="margin-top: 20px">Meus Produtos</h3>
@@ -1914,6 +1919,15 @@
       <h3 class="menu-title">Cardápio</h3>
       <div id="menu-container"></div>
       <br /><br />
+
+      <!-- Barra Flutuante de Sacola (iFood style) -->
+      <div id="bar-carrinho-flutuante" onclick="mudarAba('pedidos')" style="display: none; position: fixed; bottom: 65px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 480px; background: var(--primary-color); color: #fff; border-radius: 12px; padding: 12px 18px; justify-content: space-between; align-items: center; box-shadow: 0 6px 20px rgba(234,29,44,0.4); z-index: 99; cursor: pointer;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="flutuante-qtd" style="background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 0.85rem;">0</span>
+          <span style="font-weight: bold; font-size: 0.95rem;">Ver Sacola</span>
+        </div>
+        <span id="flutuante-total" style="font-weight: bold; font-size: 1rem;">R$ 0,00</span>
+      </div>
     </div>
 
     <!-- ==================== NAVEGAÇÃO INFERIOR ==================== -->
@@ -2248,6 +2262,7 @@
       // INICIALIZAÇÃO
       // ---------------------------------------------------------
       document.addEventListener("DOMContentLoaded", () => {
+        carregarProdutosLocais();
         testarConexaoSupabase();
         carregarLojasSupabase();
         carregarProdutosSupabase();
@@ -2330,6 +2345,8 @@
         } else {
           if (intervalPainelLojista) clearInterval(intervalPainelLojista);
         }
+
+        atualizarBadge();
       }
 
       // ---------------------------------------------------------
@@ -2591,7 +2608,11 @@
       // ---------------------------------------------------------
       // CARRINHO E FUNCIONALIDADE DA LOJA
       // ---------------------------------------------------------
+      let lojaAtualCache = null;
+
       function abrirLoja(id, tipoCardapio, nomeLoja, avaliacao, tempo, taxa) {
+        lojaAtualCache = { id, tipoCardapio, nomeLoja, avaliacao, tempo, taxa };
+
         taxaEntregaAtual =
           typeof taxa === "string" && taxa.toLowerCase().includes("grátis")
             ? 0
@@ -2608,7 +2629,7 @@
           typeof taxa === "string" ? taxa : "R$ " + taxa;
 
         const lojaObj = lojasDinamicas.find(
-          (l) => String(l.id) === String(id)
+          (l) => String(l.id) === String(id) || l.nome.toLowerCase() === String(nomeLoja).toLowerCase()
         );
         const whatsBox = document.getElementById("store-whatsapp-box");
         const whatsLink = document.getElementById("store-whatsapp-link");
@@ -2624,25 +2645,50 @@
           }
         }
 
+        renderizarItensCardapio();
+        mudarAba("loja");
+      }
+
+      function renderizarItensCardapio() {
+        if (!lojaAtualCache) return;
+        const { id, nomeLoja } = lojaAtualCache;
         const menuContainer = document.getElementById("menu-container");
+        if (!menuContainer) return;
         menuContainer.innerHTML = "";
 
+        const lojaObj = lojasDinamicas.find(
+          (l) => String(l.id) === String(id) || l.nome.toLowerCase() === String(nomeLoja).toLowerCase()
+        );
+
         let itens = [];
+        let produtosDaLoja = [];
+
         if (lojaObj && lojaObj.id) {
-          const produtosDaLoja = produtosGlobal.filter(
+          produtosDaLoja = produtosGlobal.filter(
             (p) => String(p.loja_id) === String(lojaObj.id),
           );
-          
-          if (produtosDaLoja && produtosDaLoja.length > 0) {
-            itens = produtosDaLoja.map((p) => ({
-              nome: p.nome,
-              desc: p.desc || p.descricao || "Produto preparado na hora com ingredientes frescos.",
-              precoFormatado: String(p.preco).startsWith("R$") ? p.preco : "R$ " + parseFloat(p.preco).toFixed(2).replace(".", ","),
-              promoFormatado: p.promo ? "R$ " + parseFloat(p.promo).toFixed(2).replace(".", ",") : null,
-              temFoto: !!p.tem_foto || !!p.temFoto,
-              tempo: p.tempo || "",
-            }));
+        }
+
+        if ((!produtosDaLoja || produtosDaLoja.length === 0) && produtosVendedor.length > 0) {
+          if (
+            (lojaObj && lojaLogada && String(lojaObj.id) === String(lojaLogada.id)) ||
+            (lojaObj && lojaLogada && lojaObj.nome.toLowerCase() === (lojaLogada.nome || "").toLowerCase()) ||
+            (lojaLogada && nomeLoja.toLowerCase() === (lojaLogada.nome || "").toLowerCase()) ||
+            id === "cardapio-lojista" || id === "loja-vendor"
+          ) {
+            produtosDaLoja = produtosVendedor;
           }
+        }
+
+        if (produtosDaLoja && produtosDaLoja.length > 0) {
+          itens = produtosDaLoja.map((p) => ({
+            nome: p.nome,
+            desc: p.desc || p.descricao || "Produto cadastrado na loja.",
+            precoFormatado: String(p.preco).startsWith("R$") ? p.preco : "R$ " + parseFloat(p.preco).toFixed(2).replace(".", ","),
+            promoFormatado: p.promo ? "R$ " + parseFloat(p.promo).toFixed(2).replace(".", ",") : null,
+            temFoto: !!p.tem_foto || !!p.temFoto,
+            tempo: p.tempo || "",
+          }));
         }
 
         if (itens && itens.length > 0) {
@@ -2663,6 +2709,21 @@
 
             const tempoHtml = produto.tempo ? `<span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${produto.tempo}</span>` : '';
 
+            const qtdNoCarrinho = meusPedidos.filter(p => p.nome === produto.nome).length;
+            const precoItemStr = produto.promoFormatado || produto.precoFormatado || produto.preco;
+
+            let botaoAcaoHtml = '';
+            if (qtdNoCarrinho > 0) {
+              botaoAcaoHtml = `
+                <div style="display: flex; align-items: center; gap: 6px; align-self: center;">
+                  <button onclick="removerUnidadeDoPedido('${produto.nome.replace(/'/g, "\\'")}', event)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ddd; background: #f9f9f9; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #333;">-</button>
+                  <span style="font-weight: bold; font-size: 1rem; min-width: 18px; text-align: center;">${qtdNoCarrinho}</span>
+                  <button onclick="adicionarAoPedido('${produto.nome.replace(/'/g, "\\'")}', '${precoItemStr}', event)" style="width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--primary-color); color: #fff; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center;">+</button>
+                </div>`;
+            } else {
+              botaoAcaoHtml = `<button class="add-btn" style="align-self: center;" onclick="adicionarAoPedido('${produto.nome.replace(/'/g, "\\'")}', '${precoItemStr}', event)">+ Add</button>`;
+            }
+
             menuContainer.innerHTML += `
                         <div class="menu-item" style="align-items: flex-start;">
                             ${fotoHtml}
@@ -2674,47 +2735,84 @@
                                 <p style="margin-top: 4px; font-size: 0.85rem; color: #777;">${produto.desc}</p>
                                 ${precoHtml}
                             </div>
-                            <button class="add-btn" style="align-self: center;" onclick="adicionarAoPedido('${produto.nome.replace(/'/g, "\\'")}', '${produto.promoFormatado || produto.precoFormatado || produto.preco}', event)">+ Add</button>
+                            ${botaoAcaoHtml}
                         </div>`;
           });
         } else {
           menuContainer.innerHTML = `<div style="text-align:center; padding: 30px; color:#777;"><p>Nenhum produto cadastrado nesta loja ainda.</p></div>`;
         }
-        mudarAba("loja");
       }
 
       function adicionarAoPedido(nomeItem, precoItem, event) {
-        const flyingBag = document.createElement("div");
-        flyingBag.innerHTML = `<div style="background:var(--primary-color);width:45px;height:45px;border-radius:10px;padding:6px;box-shadow:var(--shadow-md)"><svg viewBox="0 0 100 100" width="100%" height="100%"><rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/><path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/><circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/><path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
-        flyingBag.className = "flying-bag";
-        document.body.appendChild(flyingBag);
-        flyingBag.style.left = event.clientX + "px";
-        flyingBag.style.top = event.clientY + "px";
+        if (event) {
+          const flyingBag = document.createElement("div");
+          flyingBag.innerHTML = `<div style="background:var(--primary-color);width:45px;height:45px;border-radius:10px;padding:6px;box-shadow:var(--shadow-md)"><svg viewBox="0 0 100 100" width="100%" height="100%"><rect x="25" y="35" width="50" height="50" rx="4" fill="none" stroke="white" stroke-width="4"/><path d="M 38 35 V 22 A 12 12 0 0 1 62 22 V 35" fill="none" stroke="white" stroke-width="4"/><circle cx="58" cy="62" r="10" fill="none" stroke="white" stroke-width="3"/><path d="M 36 50 V 58 C 36 62 44 62 44 58 V 50 M 40 54 V 73" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+          flyingBag.className = "flying-bag";
+          document.body.appendChild(flyingBag);
+          flyingBag.style.left = event.clientX + "px";
+          flyingBag.style.top = event.clientY + "px";
 
-        const cartIcon = document.getElementById("nav-pedidos");
-        const targetRect = cartIcon.getBoundingClientRect();
+          const cartIcon = document.getElementById("nav-pedidos");
+          const targetRect = cartIcon ? cartIcon.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 50, width: 40 };
 
-        setTimeout(() => {
-          flyingBag.style.left =
-            targetRect.left + targetRect.width / 2 - 20 + "px";
-          flyingBag.style.top = targetRect.top - 5 + "px";
-          flyingBag.style.opacity = "0";
-          flyingBag.style.transform = "scale(0.3)";
-        }, 10);
+          setTimeout(() => {
+            flyingBag.style.left =
+              targetRect.left + targetRect.width / 2 - 20 + "px";
+            flyingBag.style.top = targetRect.top - 5 + "px";
+            flyingBag.style.opacity = "0";
+            flyingBag.style.transform = "scale(0.3)";
+          }, 10);
 
-        setTimeout(() => {
-          flyingBag.remove();
-          meusPedidos.push({ nome: nomeItem, preco: precoItem });
-          atualizarBadge();
-          cartIcon.classList.add("bounce");
-          setTimeout(() => cartIcon.classList.remove("bounce"), 300);
-        }, 600);
+          setTimeout(() => {
+            flyingBag.remove();
+          }, 600);
+        }
+
+        meusPedidos.push({ nome: nomeItem, preco: precoItem });
+        atualizarBadge();
+      }
+
+      function removerUnidadeDoPedido(nomeItem, event) {
+        if (event) event.stopPropagation();
+        const idx = meusPedidos.findIndex((p) => p.nome === nomeItem);
+        if (idx >= 0) {
+          meusPedidos.splice(idx, 1);
+        }
+        atualizarBadge();
       }
 
       function atualizarBadge() {
         const badge = document.getElementById("cart-badge");
-        badge.innerText = meusPedidos.length;
-        badge.style.display = meusPedidos.length > 0 ? "block" : "none";
+        if (badge) {
+          badge.innerText = meusPedidos.length;
+          badge.style.display = meusPedidos.length > 0 ? "block" : "none";
+        }
+
+        const barFlutuante = document.getElementById("bar-carrinho-flutuante");
+        const qtdFlutuante = document.getElementById("flutuante-qtd");
+        const totalFlutuante = document.getElementById("flutuante-total");
+
+        let subtotal = 0;
+        meusPedidos.forEach((item) => {
+          const val = parseFloat(String(item.preco).replace("R$ ", "").replace(",", "."));
+          if (!isNaN(val)) subtotal += val;
+        });
+
+        if (barFlutuante && qtdFlutuante && totalFlutuante) {
+          const abaLojaAtiva = document.getElementById("aba-loja")?.classList.contains("active");
+          if (meusPedidos.length > 0 && abaLojaAtiva) {
+            qtdFlutuante.innerText = meusPedidos.length;
+            totalFlutuante.innerText = "R$ " + subtotal.toFixed(2).replace(".", ",");
+            barFlutuante.style.display = "flex";
+          } else {
+            barFlutuante.style.display = "none";
+          }
+        }
+
+        const abaLojaAtiva = document.getElementById("aba-loja")?.classList.contains("active");
+        if (abaLojaAtiva && lojaAtualCache) {
+          renderizarItensCardapio();
+        }
       }
 
       function limparCarrinho() {
@@ -2747,6 +2845,28 @@
         atualizarValoresCarrinho(valor);
       };
 
+      function alterarQuantidadeCarrinho(nomeItem, delta) {
+        if (delta > 0) {
+          const itemExemplo = meusPedidos.find(i => i.nome === nomeItem);
+          if (itemExemplo) {
+            meusPedidos.push({ ...itemExemplo });
+          }
+        } else if (delta < 0) {
+          const idx = meusPedidos.findIndex(i => i.nome === nomeItem);
+          if (idx >= 0) {
+            meusPedidos.splice(idx, 1);
+          }
+        }
+        atualizarBadge();
+        renderizarPedidos();
+      }
+
+      function removerDoCarrinho(nomeItem) {
+        meusPedidos = meusPedidos.filter(i => i.nome !== nomeItem);
+        atualizarBadge();
+        renderizarPedidos();
+      }
+
       function renderizarPedidos() {
         const container = document.getElementById("container-pedidos");
         if (meusPedidos.length === 0) {
@@ -2754,14 +2874,39 @@
           return;
         }
 
-        let subtotal = 0;
-        let html = '<h2 class="section-title">Resumo do Pedido</h2>';
+        const grupos = {};
         meusPedidos.forEach((item) => {
-          subtotal += parseFloat(
-            item.preco.replace("R$ ", "").replace(",", "."),
-          );
-          html += `<div class="cart-item"><span class="cart-item-name">${item.nome}</span><span class="cart-item-price">${item.preco}</span></div>`;
+          const key = item.nome + "||" + item.preco;
+          if (!grupos[key]) {
+            grupos[key] = { nome: item.nome, preco: item.preco, qtd: 0 };
+          }
+          grupos[key].qtd++;
         });
+
+        let subtotal = 0;
+        let html = '<h2 class="section-title">Resumo do Pedido</h2><div style="background:#fff; border-radius:12px; padding:15px; box-shadow:0 2px 8px rgba(0,0,0,0.05); margin-bottom:15px;">';
+
+        Object.values(grupos).forEach((item) => {
+          const precoUnitario = parseFloat(item.preco.replace("R$ ", "").replace(",", "."));
+          const totalItem = precoUnitario * item.qtd;
+          subtotal += totalItem;
+
+          html += `
+            <div class="cart-item" style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #f0f0f0;">
+                <div>
+                    <div style="font-weight:bold; color:#222; font-size:0.95rem;">${item.nome}</div>
+                    <div style="font-size:0.8rem; color:#777;">${item.preco} un. &bull; <span style="font-weight:bold; color:var(--primary-color);">R$ ${totalItem.toFixed(2).replace(".", ",")}</span></div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button onclick="alterarQuantidadeCarrinho('${item.nome.replace(/'/g, "\\'")}', -1)" style="width:28px; height:28px; border-radius:50%; border:1px solid #ddd; background:#f9f9f9; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center;">-</button>
+                    <span style="font-weight:bold; font-size:0.95rem; min-width:20px; text-align:center;">${item.qtd}</span>
+                    <button onclick="alterarQuantidadeCarrinho('${item.nome.replace(/'/g, "\\'")}', 1)" style="width:28px; height:28px; border-radius:50%; border:none; background:var(--primary-color); color:#fff; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+                    <button onclick="removerDoCarrinho('${item.nome.replace(/'/g, "\\'")}')" style="background:none; border:none; color:#ea1d2c; cursor:pointer; font-size:1.1rem; margin-left:6px;" title="Remover item">🗑️</button>
+                </div>
+            </div>`;
+        });
+
+        html += '</div>';
 
         const optEnd =
           meusEnderecos
@@ -2775,10 +2920,10 @@
           `<option value="novo">+ Adicionar nova forma de pagamento...</option>`;
 
         html += `
-                <div style="margin-top: 20px; border-top: 1px dashed #ccc; padding-top: 15px;">
+                <div style="margin-top: 10px; background:#fff; border-radius:12px; padding:15px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
                     <div style="display: flex; justify-content: space-between; font-size: 1rem; color: #555; margin-bottom: 8px;"><span>Subtotal:</span><span>R$ ${subtotal.toFixed(2).replace(".", ",")}</span></div>
                     <div style="display: flex; justify-content: space-between; font-size: 1rem; color: #555; margin-bottom: 15px;"><span>Taxa de Entrega:</span><span id="carrinho-taxa-valor" style="color: var(--primary-color); font-weight: bold;">...</span></div>
-                    <div class="cart-total" style="border-top: none; margin-top: 0; padding-top: 0; font-size: 1.3rem;"><span>Total a Pagar:</span><span id="carrinho-total-valor">R$ 0,00</span></div>
+                    <div class="cart-total" style="border-top: 1px dashed #eee; margin-top: 5px; padding-top: 10px; font-size: 1.3rem;"><span>Total a Pagar:</span><span id="carrinho-total-valor">R$ 0,00</span></div>
                 </div>
                 
                 <div class="form-group" style="margin-top: 15px;"><label>Como deseja receber?</label><select class="form-control" id="tipo-entrega" onchange="toggleEndereco(this.value)"><option value="entrega">🛵 Entrega no Endereço</option><option value="retirada">🏬 Retirar na Loja</option></select></div>
@@ -3615,61 +3760,159 @@
       }
 
       let produtosVendedor = [];
+      let produtoSendoEditadoId = null;
+
+      function salvarProdutosLocais() {
+        try {
+          localStorage.setItem("vale_produtos_vendedor", JSON.stringify(produtosVendedor));
+          localStorage.setItem("vale_produtos_global", JSON.stringify(produtosGlobal));
+        } catch(e) {}
+      }
+
+      function carregarProdutosLocais() {
+        try {
+          const locVendedor = localStorage.getItem("vale_produtos_vendedor");
+          if (locVendedor) {
+            produtosVendedor = JSON.parse(locVendedor);
+          }
+          const locGlobal = localStorage.getItem("vale_produtos_global");
+          if (locGlobal) {
+            produtosGlobal = JSON.parse(locGlobal);
+          } else if (produtosVendedor.length > 0) {
+            produtosVendedor.forEach(p => {
+              if (!produtosGlobal.some(g => String(g.id) === String(p.id))) {
+                produtosGlobal.push(p);
+              }
+            });
+          }
+        } catch(e) {}
+      }
 
       async function adicionarProdutoVendedor() {
-        const nome = document.getElementById("prod-nome").value;
-        const desc = document.getElementById("prod-desc").value;
-        const preco = document.getElementById("prod-preco").value;
-        const promo = document.getElementById("prod-promo").value;
-        const tempo = document.getElementById("prod-tempo").value;
+        const nome = document.getElementById("prod-nome").value.trim();
+        const desc = document.getElementById("prod-desc").value.trim();
+        const preco = document.getElementById("prod-preco").value.trim();
+        const promo = document.getElementById("prod-promo").value.trim();
+        const tempo = document.getElementById("prod-tempo").value.trim();
         const foto = document.getElementById("prod-foto").value;
 
         if (!nome || !preco)
           return alert("Nome e Preço Normal são obrigatórios!");
 
-        const novoProduto = {
-          nome,
-          desc,
-          preco,
-          promo,
-          tempo,
-          temFoto: !!foto,
-        };
-        produtosVendedor.push(novoProduto);
-        renderizarProdutosVendedor();
+        const currentStoreId = (lojaLogada && lojaLogada.id) ? lojaLogada.id : "loja-vendor";
 
-        if (supabaseClient) {
-          try {
-            const produtoPayload = {
+        if (produtoSendoEditadoId) {
+          // MODO EDIÇÃO
+          const idxV = produtosVendedor.findIndex(p => String(p.id) === String(produtoSendoEditadoId));
+          if (idxV >= 0) {
+            produtosVendedor[idxV] = {
+              ...produtosVendedor[idxV],
               nome,
+              desc,
               descricao: desc,
-              preco: parseFloat(preco),
-              promo: promo ? parseFloat(promo) : null,
+              preco,
+              promo,
               tempo,
-              tem_foto: !!foto,
-              created_at: new Date().toISOString(),
+              temFoto: !!foto || produtosVendedor[idxV].temFoto,
+              tem_foto: !!foto || produtosVendedor[idxV].tem_foto,
             };
-            if (lojaLogada && lojaLogada.id) {
-              produtoPayload.loja_id = lojaLogada.id;
-            }
-
-            const { data, error } = await supabaseClient
-              .from("produtos")
-              .insert([produtoPayload])
-              .select();
-
-            if (error) {
-              console.info("Supabase info (produtos):", error.message);
-            } else {
-              console.log("✅ Produto cadastrado no Supabase:", data);
-              if (data && data.length > 0) {
-                 produtosGlobal.push(data[0]);
-              }
-            }
-          } catch (e) {
-            console.warn("Erro ao inserir produto no Supabase:", e);
           }
+
+          const idxG = produtosGlobal.findIndex(p => String(p.id) === String(produtoSendoEditadoId));
+          if (idxG >= 0) {
+            produtosGlobal[idxG] = {
+              ...produtosGlobal[idxG],
+              nome,
+              desc,
+              descricao: desc,
+              preco,
+              promo,
+              tempo,
+              temFoto: !!foto || produtosGlobal[idxG].temFoto,
+              tem_foto: !!foto || produtosGlobal[idxG].tem_foto,
+            };
+          }
+
+          if (supabaseClient) {
+            try {
+              await supabaseClient
+                .from("produtos")
+                .update({
+                  nome,
+                  descricao: desc,
+                  preco: parseFloat(preco),
+                  promo: promo ? parseFloat(promo) : null,
+                  tempo,
+                  tem_foto: !!foto,
+                })
+                .eq("id", produtoSendoEditadoId);
+            } catch(e) {}
+          }
+
+          produtoSendoEditadoId = null;
+          const titleElem = document.getElementById("title-form-prod-vendedor");
+          if (titleElem) titleElem.innerText = "📋 Adicionar Produto";
+          const btnElem = document.getElementById("btn-salvar-prod-vendedor");
+          if (btnElem) btnElem.innerText = "+ Adicionar Produto";
+          const btnCancel = document.getElementById("btn-cancelar-edit-prod");
+          if (btnCancel) btnCancel.style.display = "none";
+
+          alert("Produto atualizado com sucesso!");
+        } else {
+          // MODO CRIAÇÃO
+          const novoProduto = {
+            id: "prod-" + Date.now(),
+            nome,
+            desc,
+            descricao: desc,
+            preco,
+            promo,
+            tempo,
+            temFoto: !!foto,
+            tem_foto: !!foto,
+            loja_id: currentStoreId,
+          };
+
+          produtosVendedor.push(novoProduto);
+          const jaExisteEmGlobal = produtosGlobal.some(p => p.id === novoProduto.id);
+          if (!jaExisteEmGlobal) {
+            produtosGlobal.push(novoProduto);
+          }
+
+          if (supabaseClient) {
+            try {
+              const produtoPayload = {
+                nome,
+                descricao: desc,
+                preco: parseFloat(preco),
+                promo: promo ? parseFloat(promo) : null,
+                tempo,
+                tem_foto: !!foto,
+                created_at: new Date().toISOString(),
+                loja_id: currentStoreId,
+              };
+
+              const { data, error } = await supabaseClient
+                .from("produtos")
+                .insert([produtoPayload])
+                .select();
+
+              if (!error && data && data.length > 0) {
+                const idxV = produtosVendedor.findIndex(p => p.id === novoProduto.id);
+                if (idxV >= 0) produtosVendedor[idxV] = { ...novoProduto, id: data[0].id };
+                const idxG = produtosGlobal.findIndex(p => p.id === novoProduto.id);
+                if (idxG >= 0) produtosGlobal[idxG] = data[0];
+              }
+            } catch (e) {
+              console.warn("Erro ao inserir produto no Supabase:", e);
+            }
+          }
+
+          alert("Produto cadastrado com sucesso!");
         }
+
+        salvarProdutosLocais();
+        renderizarProdutosVendedor();
 
         [
           "prod-nome",
@@ -3678,11 +3921,84 @@
           "prod-promo",
           "prod-tempo",
           "prod-foto",
-        ].forEach((id) => (document.getElementById(id).value = ""));
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+      }
+
+      function editarProdutoVendedor(id) {
+        const prod = produtosVendedor.find(p => String(p.id) === String(id)) ||
+                     produtosGlobal.find(p => String(p.id) === String(id));
+
+        if (!prod) return;
+
+        document.getElementById("prod-nome").value = prod.nome || "";
+        document.getElementById("prod-desc").value = prod.desc || prod.descricao || "";
+        document.getElementById("prod-preco").value = prod.preco || "";
+        document.getElementById("prod-promo").value = prod.promo || "";
+        document.getElementById("prod-tempo").value = prod.tempo || "";
+
+        produtoSendoEditadoId = id;
+
+        const titleElem = document.getElementById("title-form-prod-vendedor");
+        if (titleElem) titleElem.innerText = "✏️ Editar Produto";
+        const btnElem = document.getElementById("btn-salvar-prod-vendedor");
+        if (btnElem) btnElem.innerText = "💾 Salvar Alterações";
+        const btnCancel = document.getElementById("btn-cancelar-edit-prod");
+        if (btnCancel) btnCancel.style.display = "block";
+
+        const formCard = document.querySelector("#aba-painel-vendedor .form-card");
+        if (formCard) formCard.scrollIntoView({ behavior: "smooth" });
+      }
+
+      function cancelarEdicaoProduto() {
+        produtoSendoEditadoId = null;
+        [
+          "prod-nome",
+          "prod-desc",
+          "prod-preco",
+          "prod-promo",
+          "prod-tempo",
+          "prod-foto",
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+
+        const titleElem = document.getElementById("title-form-prod-vendedor");
+        if (titleElem) titleElem.innerText = "📋 Adicionar Produto";
+        const btnElem = document.getElementById("btn-salvar-prod-vendedor");
+        if (btnElem) btnElem.innerText = "+ Adicionar Produto";
+        const btnCancel = document.getElementById("btn-cancelar-edit-prod");
+        if (btnCancel) btnCancel.style.display = "none";
+      }
+
+      function deletarProdutoVendedor(id) {
+        if (!confirm("Tem certeza que deseja excluir este produto do seu cardápio?")) return;
+
+        produtosVendedor = produtosVendedor.filter(p => String(p.id) !== String(id));
+        produtosGlobal = produtosGlobal.filter(p => String(p.id) !== String(id));
+
+        salvarProdutosLocais();
+
+        if (supabaseClient) {
+          try {
+            supabaseClient.from("produtos").delete().eq("id", id);
+          } catch(e) {}
+        }
+
+        if (produtoSendoEditadoId === id) {
+          cancelarEdicaoProduto();
+        }
+
+        renderizarProdutosVendedor();
+        alert("Produto excluído com sucesso!");
       }
 
       function renderizarProdutosVendedor() {
         const container = document.getElementById("lista-produtos-vendedor");
+        if (!container) return;
         container.innerHTML = "";
 
         if (produtosVendedor.length === 0) {
@@ -3692,7 +4008,7 @@
         }
 
         produtosVendedor.forEach((prod) => {
-          const precoFormatado = parseFloat(prod.preco)
+          const precoFormatado = parseFloat(prod.preco || 0)
             .toFixed(2)
             .replace(".", ",");
           let precoExibicao = `R$ ${precoFormatado}`;
@@ -3705,12 +4021,16 @@
           }
 
           container.innerHTML += `
-                    <div class="menu-item" style="align-items: flex-start; gap: 12px;">
-                        <div style="width: 60px; height: 60px; background: #eee; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;"><span style="font-size: 1.5rem;">${prod.temFoto ? "📸" : "🍔"}</span></div>
+                    <div class="menu-item" style="align-items: flex-start; gap: 12px; position: relative;">
+                        <div style="width: 60px; height: 60px; background: #eee; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;"><span style="font-size: 1.5rem;">${prod.temFoto || prod.tem_foto ? "📸" : "🍔"}</span></div>
                         <div style="flex-grow: 1;">
                             <div style="display: flex; justify-content: space-between; width: 100%;"><h4 style="margin:0; font-size: 1.05rem; color: #222;">${prod.nome}</h4><span style="font-size: 0.75rem; background: #eee; padding: 4px 8px; border-radius: 6px; font-weight: bold; color: #555;">⏱️ ${prod.tempo || "N/I"}</span></div>
-                            <p style="margin: 2px 0 5px 0; font-size: 0.85rem; color: #777;">${prod.desc || "Sem descrição"}</p>
-                            <div style="font-size: 1rem;">${precoExibicao}</div>
+                            <p style="margin: 2px 0 5px 0; font-size: 0.85rem; color: #777;">${prod.desc || prod.descricao || "Sem descrição"}</p>
+                            <div style="font-size: 1rem; margin-bottom: 8px;">${precoExibicao}</div>
+                            <div style="display: flex; gap: 8px;">
+                                <button onclick="editarProdutoVendedor('${prod.id}')" style="background: #f5f5f5; border: 1px solid #ccc; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold; color: #333;">✏️ Editar</button>
+                                <button onclick="deletarProdutoVendedor('${prod.id}')" style="background: #ffebee; color: #ea1d2c; border: 1px solid #ffcdd2; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">🗑️ Excluir</button>
+                            </div>
                         </div>
                     </div>`;
         });
@@ -3722,30 +4042,25 @@
 
         const nome =
           document.getElementById("config-nome-loja").value ||
-          document.getElementById("vendor-store-name-display").innerText;
+          document.getElementById("vendor-store-name-display").innerText ||
+          "Minha Loja";
         const taxaInput = document.getElementById("config-taxa-entrega").value;
         const taxa =
           taxaInput && parseFloat(taxaInput) > 0
             ? "R$ " + parseFloat(taxaInput).toFixed(2).replace(".", ",")
             : "Grátis";
 
-        cardapiosExemplo["cardapio-lojista"] = produtosVendedor.map((prod) => ({
-          nome: prod.nome,
-          desc: prod.desc || "Sem descrição",
-          preco:
-            "R$ " +
-            parseFloat(prod.promo || prod.preco)
-              .toFixed(2)
-              .replace(".", ","),
-        }));
+        const storeId = (lojaLogada && lojaLogada.id) ? lojaLogada.id : "loja-vendor";
 
-        abrirLoja("cardapio-lojista", nome, "⭐ 5.0", "30-45 min", taxa);
+        abrirLoja(storeId, "lojista", nome, "⭐ 5.0", "30-45 min", taxa);
 
         const btnVoltar = document.querySelector("#aba-loja .btn-voltar");
-        btnVoltar.setAttribute(
-          "onclick",
-          "mudarAba('painel-vendedor'); restaurarBtnVoltarLoja();",
-        );
+        if (btnVoltar) {
+          btnVoltar.setAttribute(
+            "onclick",
+            "mudarAba('painel-vendedor'); restaurarBtnVoltarLoja();",
+          );
+        }
       }
 
       function restaurarBtnVoltarLoja() {
