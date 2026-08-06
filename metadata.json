@@ -1,6 +1,7 @@
 {
   "name": "Vale Delivery",
-  "description": "O melhor aplicativo de delivery para Ubaíra, Jiquiriçá e Mutuípe.",
+  "description": "Aplicativo de delivery para Ubaíra, Jiquiriçá, Mutuípe e região com painel de cliente e lojista.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
+
